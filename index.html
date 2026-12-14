@@ -714,8 +714,8 @@ CAT=[
 ,{id:'phaserrifle',s:3,n:'PHASER-GEWEHR',q:'legendary',d:95,r:.75,rg:1e4,sp:0,pl:1,mag:4,rl:2.8,auto:0,rs:12,zm:.21,vg:[1.35,.09,0x7b5cff,1]}
 ,{id:'eispistole',s:0,n:'FROST-PISTOLE',q:'rare',d:30,r:.26,rg:48,sp:.025,pl:1,mag:14,rl:1.3,auto:0,rs:56,zm:.78,vg:[.58,.08,0x77bbff,0]}
 ,{id:'icerifle',s:1,n:'FROST-STURMGEWEHR',q:'epic',d:18,r:.09,rg:68,sp:.035,pl:1,mag:34,rl:1.7,auto:1,rs:136,zm:.53,vg:[1,.09,0x77bbff,0]}
-],CATM=Object.fromEntries(CAT.map(c=>[c.id,c])),BASEIDS=['pistole','sturmgewehr','schrotflinte','sniper','messer'];
-S.own=Array.isArray(S.own)?S.own.filter(id=>CATM[id]):[];BASEIDS.forEach(id=>{if(!S.own.includes(id))S.own.push(id)});['mp','kompaktmp','dmr'].forEach(id=>{if(!S.own.includes(id))S.own.push(id)});
+],CATM=Object.fromEntries(CAT.map(c=>[c.id,c])),BASEIDS=['pistole','sturmgewehr','schrotflinte','sniper','messer'],DEFAULT_OWN=[...BASEIDS,'mp','kompaktmp','dmr'];
+S.own=Array.isArray(S.own)?S.own.filter(id=>CATM[id]):[];DEFAULT_OWN.forEach(id=>{if(!S.own.includes(id))S.own.push(id)});
 S.load=[0,1,2,3,4].map(i=>Array.isArray(S.load)&&CATM[S.load[i]]&&CATM[S.load[i]].s==i&&S.own.includes(S.load[i])?S.load[i]:BASEIDS[i]);
 const SKINC=[
 {id:'std',n:'STANDARD',p:0},
@@ -905,7 +905,7 @@ function tick(dt){if(P.inv>0)P.inv-=dt;if(P.hurt>0)P.hurt-=dt;if(P.dead){if((P.d
 function onShot(m){const wi=m.w|0,w=W[wi];if(!w||!Array.isArray(m.a)||m.a.length>12||![m.x,m.z].every(Number.isFinite))return;fx(m.x,m.z,m.a.filter(Number.isFinite),wi,Math.hypot(P.x-m.x,P.z-m.z))}
 function onHit(m){if(+m.v!==myId||!netGame||P.dead||P.inv>0)return;{const q=peers[m.id];if(q&&isTeam()&&q.tm===(S.team|0))return;if(q&&SEP(P.x,PY(),P.z,q.x,q.y===undefined?hAt(q.x,q.z):q.y,q.z))return}const w=W[m.w|0];if(!w)return;const n=Math.max(1,Math.min(12,m.n|0)),dmg=(Number.isFinite(m.dm)?Math.max(1,Math.min(250,m.dm)):w.d)*n*(m.hd?HDM:1);P.hp-=dmg*(JUG>0?.3:1)*(NMODE=='o'?4:1);P.hurt=.35;snd(120,.15,.2,'sawtooth');if(P.hp<=0)die(m.id)}
 const PFX='snowfield-ps1-',RA='ABCDEFGHJKMNPQRSTUVWXYZ23456789',PCFG={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'}]}},esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const SB_URL='https://lcjblhhbxstwewytckyq.supabase.co',SB_ANON_KEY='sb_publishable_1HIigcUiZSFxWUlFr_v84A_Yc4fTG9N';let authClient=null,accountUser=null,isAdminUser=false,accountBlocked=false,accountGatePending=false,accountStateTimer=0,accountStateChannel=null,accountStateRefreshTimer=0,coinSyncTimer=0,coinSyncUid='',coinSyncedAmount=null,coinSyncQueue=Promise.resolve(),weaponSyncTimer=0,weaponSyncUid='',weaponSyncedIds='',socialChannel=null,socialReturn='menu',socialRefreshTimer=0,openLobbyPresenceTimer=0,openLobbyPresenceUserId='',openLobbyPresenceErrorAt=0;
+const SB_URL='https://lcjblhhbxstwewytckyq.supabase.co',SB_ANON_KEY='sb_publishable_1HIigcUiZSFxWUlFr_v84A_Yc4fTG9N';let authClient=null,accountUser=null,isAdminUser=false,accountBlocked=false,accountGatePending=false,accountStateTimer=0,accountStateChannel=null,accountStateRefreshTimer=0,playerPresenceTimer=0,playerPresenceUid='',coinSyncTimer=0,coinSyncUid='',coinSyncedAmount=null,coinSyncQueue=Promise.resolve(),weaponSyncTimer=0,weaponSyncUid='',weaponSyncedIds='',socialChannel=null,socialReturn='menu',socialRefreshTimer=0,openLobbyPresenceTimer=0,openLobbyPresenceUserId='',openLobbyPresenceErrorAt=0;
 let RC='';
 const tx=(l,o)=>{try{if(l.c&&l.c.open)l.c.send(o)}catch(e){}},relay=(o,ex)=>Object.values(links).forEach(x=>x!==ex&&x.ok&&tx(x,o));
 function send(o){if(!ws)return;if(isHost){if(['hi','p','s','d','h','x','dr','g','f'].includes(o.t))o.id=0;relay(o)}else if(hostDC&&hostDC.open){try{hostDC.send(o)}catch(e){}}}
@@ -1164,12 +1164,16 @@ async function refreshAccountState(){
   if(!accountUser||accountUser.id!==uid)return false;
   if(!data)throw new Error('Kein Kontostatus erhalten.');
   if(data.is_banned){
-   accountBlocked=true;accountGatePending=false;stopSocialRealtime();leave();mode='pause';
+   accountBlocked=true;accountGatePending=false;stopPlayerPresence();stopSocialRealtime();leave();mode='pause';
    showAccountLock('KONTO GESPERRT','Dieses Konto ist gesperrt. Der Zugriff auf das Spiel ist deaktiviert.');
    if(!accountStateTimer)accountStateTimer=setInterval(()=>{if(accountUser)refreshAccountState()},15000);
    if(!accountStateChannel)startAccountStatusRealtime(uid);
    return false
   }
+  applyAdminResetVersions(data.reset_versions);
+  const serverWeaponIds=Array.isArray(data.weapon_ids)?data.weapon_ids.filter(id=>CATM[id]):null;
+  const serverWeaponKey=serverWeaponIds?JSON.stringify([...new Set(serverWeaponIds)].sort()):null;
+  const reloadWeapons=serverWeaponKey!==null&&weaponSyncUid===uid&&serverWeaponKey!==weaponSyncedIds;
   let coins=Number(data.coins);
   if(!Number.isFinite(coins)||coins<0)throw new Error('Ungültiger Coin-Stand im Profil.');
   if(!data.coins_initialized){
@@ -1181,9 +1185,11 @@ async function refreshAccountState(){
   }
   if(!accountUser||accountUser.id!==uid)return false;
   S.coins=Math.floor(coins);coinSyncUid=uid;coinSyncedAmount=S.coins;persistLocal();
+  if(reloadWeapons)await loadWeaponState();
   accountBlocked=false;accountGatePending=false;clearAccountLock();
   if(!accountStateTimer)accountStateTimer=setInterval(()=>{if(accountUser)refreshAccountState()},15000);
   if(!accountStateChannel)startAccountStatusRealtime(uid);
+  startPlayerPresence();
   if(wasBlocked){menu(true);startSocialRealtime(uid);refreshAdminStatus(true)}
   return true
  }catch(e){
@@ -1198,6 +1204,25 @@ async function refreshAccountState(){
 function accountUsername(){return accountUser&&accountUser.user_metadata&&accountUser.user_metadata.username||S.name}
 function updateAccountButton(){const b=$('accountButton');if(b)b.textContent=accountUser?'FREUNDE · '+accountUsername():'KONTO / FREUNDE'}
 async function refreshAdminStatus(redraw=false){const uid=accountUser&&accountUser.id;if(!authClient||!uid||accountBlocked||accountGatePending){isAdminUser=false;return false}isAdminUser=false;try{const{data,error}=await authClient.rpc('is_admin');if(!accountUser||accountUser.id!==uid)return false;isAdminUser=!error&&data===true}catch(e){isAdminUser=false;console.error('Admin-Rechte konnten nicht geprüft werden',e)}if(redraw&&mode==='menu')menu(true);return isAdminUser}
+function stopPlayerPresence(){
+ if(playerPresenceTimer){clearInterval(playerPresenceTimer);playerPresenceTimer=0}
+ const uid=playerPresenceUid;playerPresenceUid='';
+ if(uid&&authClient&&accountUser&&accountUser.id===uid)authClient.rpc('clear_my_presence').then(({error})=>{if(error)throw error}).catch(error=>console.warn('Online-Status konnte nicht entfernt werden',error));
+}
+function startPlayerPresence(){
+ if(!authClient||!accountUser||accountBlocked)return;
+ if(playerPresenceTimer&&playerPresenceUid===accountUser.id)return;
+ stopPlayerPresence();
+ const uid=accountUser.id;
+ playerPresenceUid=uid;
+ const heartbeat=async()=>{
+  if(!accountUser||accountUser.id!==uid||accountBlocked||document.visibilityState==='hidden')return;
+  try{const{error}=await authClient.rpc('touch_my_presence');if(error)throw error}
+  catch(error){console.warn('Online-Status konnte nicht aktualisiert werden',error)}
+ };
+ heartbeat();
+ playerPresenceTimer=setInterval(heartbeat,20000);
+}
 function initAccountSystem(){if(!accountConfigured())return;try{authClient=window.supabase.createClient(SB_URL,SB_ANON_KEY);authClient.auth.onAuthStateChange((_event,session)=>{accountUser=session&&session.user||null;isAdminUser=false;updateAccountButton();if(accountUser){accountGatePending=true;showAccountLock('KONTO WIRD GEPRÜFT','Bitte warten, der Kontostatus wird geprüft.');setTimeout(async()=>{if(await refreshAccountState()){const uid=accountUser.id;rankLoadedUid='';await loadRankFromSupabase();startSocialRealtime(uid);await refreshAdminStatus(true);weaponSyncUid=uid;loadWeaponState()}},0)}else{accountBlocked=false;accountGatePending=false;coinSyncUid='';coinSyncedAmount=null;weaponSyncUid='';weaponSyncedIds='';clearTimeout(coinSyncTimer);clearTimeout(weaponSyncTimer);if(accountStateTimer){clearInterval(accountStateTimer);accountStateTimer=0}clearAccountLock();rankLoadedUid='';stopSocialRealtime()}});authClient.auth.getSession().then(async({data,error})=>{if(error)throw error;accountUser=data.session&&data.session.user||null;isAdminUser=false;updateAccountButton();if(accountUser){accountGatePending=true;showAccountLock('KONTO WIRD GEPRÜFT','Bitte warten, der Kontostatus wird geprüft.');if(await refreshAccountState()){const uid=accountUser.id;loadRankFromSupabase();startSocialRealtime(uid);refreshAdminStatus(true);weaponSyncUid=uid;loadWeaponState()}}else{accountBlocked=false;accountGatePending=false;clearAccountLock()}}).catch(e=>{console.error('Gespeicherte Anmeldung konnte nicht geladen werden',e);accountBlocked=true;accountGatePending=false;showAccountLock('KONTOSTATUS NICHT VERFÜGBAR','Der Kontostatus kann gerade nicht geprüft werden. Bitte lade die Seite erneut.')})}catch(e){console.error('Supabase konnte nicht initialisiert werden',e)}}
 function startLegacySocialRealtime(uid){if(!authClient)return;stopSocialRealtime();socialChannel=authClient.channel('snowfield-social-'+uid).on('postgres_changes',{event:'*',schema:'public',table:'friend_requests',filter:'recipient_id=eq.'+uid},()=>socialChanged('Neue Freundschaftsanfrage')).on('postgres_changes',{event:'*',schema:'public',table:'friend_requests',filter:'sender_id=eq.'+uid},()=>socialChanged('Freundschaftsanfrage aktualisiert')).on('postgres_changes',{event:'INSERT',schema:'public',table:'lobby_invites',filter:'recipient_id=eq.'+uid},()=>socialChanged('Neue Lobby-Einladung')).on('postgres_changes',{event:'UPDATE',schema:'public',table:'lobby_invites',filter:'sender_id=eq.'+uid},()=>socialChanged('Lobby-Einladung aktualisiert')).on('postgres_changes',{event:'*',schema:'public',table:'weapon_trades',filter:'recipient_id=eq.'+uid},()=>{if($('tradeLists'))tradeScreen();else if(mode!=='play')say('Neues Waffen-Trade-Angebot',4)}).on('postgres_changes',{event:'*',schema:'public',table:'weapon_trades',filter:'sender_id=eq.'+uid},()=>{if($('tradeLists'))tradeScreen()}).on('postgres_changes',{event:'*',schema:'public',table:'open_lobby_presence'},()=>{if($('friendsPage'))socialChanged('')}).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Freunde-Echtzeitverbindung:',status)})}
 function accountStateChanged(uid){clearTimeout(accountStateRefreshTimer);accountStateRefreshTimer=setTimeout(async()=>{if(!accountUser||accountUser.id!==uid)return;const updated=await refreshAccountState();if(!updated)return;rankLoadedUid='';await loadRankFromSupabase(true);if(mode==='menu'&&U.className==='main-menu')menu(true);else if(U.className==='wk'){const heading=(U.querySelector('h1')||{}).textContent;if(heading==='KISTEN & ARSENAL')locker();else if(heading==='ARSENAL')arsenal();else if(heading==='WAFFEN-SHOP'||heading==='WAFFENBAUER'||U.querySelector('.cm-top'))shop()}},120)}
@@ -1214,7 +1239,7 @@ function accountScreen(register=false,error='',username=''){if(!accountConfigure
  const title=register?'KONTO ERSTELLEN':'ANMELDEN';show(`<h1>${title}</h1><small>Benutzername: 3–12 Zeichen, Buchstaben, Zahlen oder _</small>${error?`<small style="color:#ff7777">${esc(error)}</small>`:''}<input id="authUsername" maxlength="12" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Benutzername" value="${esc(username)}"><input id="authPassword" type="password" maxlength="128" autocomplete="${register?'new-password':'current-password'}" placeholder="Passwort (mind. 8 Zeichen)"><button onclick="submitAccount(${register?1:0})">${register?'REGISTRIEREN':'ANMELDEN'}</button><small>${register?'Schon ein Konto?':'Noch kein Konto?'} <a href="#" style="color:var(--g)" onclick="event.preventDefault();accountScreen(${register?0:1},'',($('authUsername')||{}).value||'')">${register?'Anmelden':'Registrieren'}</a></small><small>Nur Benutzername und Passwort – ohne E-Mail ist kein Zurücksetzen des Passworts möglich.</small><button onclick="backSocial()">ZURÜCK</button>`);setTimeout(()=>{const e=$('authUsername');if(e)e.focus()},20)}
 function backSocial(){if(socialReturn==='lobby'&&ws)lobby();else if(socialReturn==='openlobby'){OPEN_STATE.phoneOpen=false;if(MAPK=='openlobby'&&mode=='pause')go();else menu(true)}else if(socialReturn==='pause')menu(false);else menu(true)}
 async function submitAccount(register){if(!authClient)return accountScreen(register,'Supabase ist noch nicht eingerichtet.');const username=(($('authUsername')||{}).value||'').trim(),password=(($('authPassword')||{}).value||'');if(!/^[A-Za-z0-9_]{3,12}$/.test(username))return accountScreen(register,'Benutzername muss 3–12 Zeichen lang sein und darf nur Buchstaben, Zahlen und _ enthalten.',username);if(password.length<8||password.length>128)return accountScreen(register,'Das Passwort muss 8–128 Zeichen lang sein.',username);const normalized=username.toLowerCase(),email='u-'+normalized+'@accounts.snowfield.invalid';try{let data;if(register){const result=await authClient.functions.invoke('account-auth',{body:{action:'register',username,password}});if(result.error){let message=result.error.message;try{const body=await result.error.context.json();message=body.error||message}catch(e){}throw new Error(message)}data=result.data;if(!data||!data.access_token||!data.refresh_token)throw new Error('Registrierung lieferte keine Anmeldedaten.')}else{const result=await authClient.auth.signInWithPassword({email,password});if(result.error)throw new Error('Benutzername oder Passwort ist falsch.');data=result.data.session;if(!data)throw new Error('Der Anmeldeserver hat keine Sitzung geliefert.')}const {data:sessionData,error}=await authClient.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});if(error)throw error;accountUser=sessionData.session.user;isAdminUser=false;rankLoadedUid='';S.name=username;save();updateAccountButton();await loadRankFromSupabase();await refreshAdminStatus(false);if(socialReturn==='lobby'&&ws)lobby();else renderFriends(socialReturn)}catch(e){console.error('Kontoanmeldung fehlgeschlagen',e);accountScreen(register,e.message||'Anmeldung fehlgeschlagen.',username)}}
-async function logoutAccount(){if(!authClient)return;stopOpenLobbyPresence();const {error}=await authClient.auth.signOut();if(error){console.error('Abmeldung fehlgeschlagen',error);return accountScreen(false,'Abmeldung fehlgeschlagen.')}accountUser=null;isAdminUser=false;stopAccountStatusRealtime();if(window.stopAdminLiveRealtime)window.stopAdminLiveRealtime();stopSocialRealtime();updateAccountButton();accountScreen(false)}
+async function logoutAccount(){if(!authClient)return;stopOpenLobbyPresence();stopPlayerPresence();const {error}=await authClient.auth.signOut();if(error){console.error('Abmeldung fehlgeschlagen',error);if(accountUser)startPlayerPresence();return accountScreen(false,'Abmeldung fehlgeschlagen.')}accountUser=null;isAdminUser=false;stopAccountStatusRealtime();if(window.stopAdminLiveRealtime)window.stopAdminLiveRealtime();stopSocialRealtime();updateAccountButton();accountScreen(false)}
 async function adminPanel(){if(!authClient||!accountUser)return menu(true);await refreshAdminStatus(false);if(!isAdminUser)return menu(true);await adminDashboard()}
 async function renderFriends(origin=socialReturn,notice=''){
  socialReturn=origin;
@@ -1273,6 +1298,25 @@ async function loadWeaponState(){
   weaponSyncUid=uid;weaponSyncedIds=JSON.stringify([...S.own].sort());
   persistLocal();applyLoadout();
  }catch(e){console.error('Waffenstand konnte nicht geladen werden',e);weaponSyncUid=uid;say('Waffenstand konnte nicht online geladen werden',4)}
+}
+function applyAdminResetVersions(value){
+ if(!value||typeof value!=='object'||Array.isArray(value))return;
+ const previous=S.adminResetVersions&&typeof S.adminResetVersions==='object'?S.adminResetVersions:{};
+ const changed=Object.keys(value).filter(key=>value[key]&&value[key]!==previous[key]);
+ if(!changed.length)return;
+ clearTimeout(coinSyncTimer);
+ clearTimeout(weaponSyncTimer);
+ if(changed.includes('coins')){S.coins=0;coinSyncUid=accountUser.id;coinSyncedAmount=0}
+ if(changed.includes('rank')){S.rankPoints=0;rankLoadedUid=accountUser.id;S.best={};S.hl={}}
+ if(changed.includes('inventory')){
+  S.own=DEFAULT_OWN.slice();S.load=BASEIDS.slice();S.skin=0;
+  S.skinOwn=['std'];S.skins={};S.scopeOwn=['iron'];S.scopes={};
+  S.up=[0,0,0,0];S.gs={};S.gsOwn=[];S.team=0;
+  weaponSyncUid=accountUser.id;weaponSyncedIds=JSON.stringify([...S.own].sort());
+  applyLoadout();
+ }
+ S.adminResetVersions={...previous,...Object.fromEntries(changed.map(key=>[key,value[key]]))};
+ persistLocal();
 }
 let tradeRoomId='',tradeRoomState=null,tradeRoomChannel=null;
 async function tradeScreen(note=''){
@@ -1789,7 +1833,7 @@ const adpStatus=a=>a.permanent_ban?'permanent':(a.banned_until&&new Date(a.banne
 const adpLabel=a=>{const s=adpStatus(a);return s==='permanent'?'PERMANENT GESPERRT':s==='banned'?'GESPERRT BIS '+new Date(a.banned_until).toLocaleString('de-DE'):'AKTIV'};
 const adpCss=`<style>
 #ui .adp-wrap{width:min(100%,780px);margin:auto;display:flex;flex-direction:column;gap:9px;text-align:left}
-#ui .adp-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#ui .adp-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 #ui .adp-stat{padding:8px 5px;border:1px solid #55b7ff33;background:linear-gradient(135deg,#0b2031,#07111b);text-align:center}
 #ui .adp-stat small{display:block;font-size:9px;letter-spacing:.12em;color:#9dbad0}
 #ui .adp-stat b{display:block;margin-top:3px;font-size:clamp(13px,2vw,18px)}
@@ -1903,7 +1947,7 @@ const A={rows:[],stats:{},total:0,page:0,size:20,status:'all',sort:'name',search
 let searchTimer=0;
 const labelStatus=row=>row.permanent_ban?'PERMANENT GESPERRT':row.banned_until&&new Date(row.banned_until)>new Date()?'GESPERRT BIS '+new Date(row.banned_until).toLocaleString('de-DE'):'AKTIV';
 const statusColor=row=>row.permanent_ban?'#ff7b7b':row.banned_until&&new Date(row.banned_until)>new Date()?'#ffd36b':'#7ce6a0';
-const actionLabels={coins_set:'Coins gesetzt',coins_adjusted:'Coins angepasst',account_reset:'Account zurückgesetzt',warning:'Verwarnung',temporary_ban:'Temporäre Sperre',permanent_ban:'Permanente Sperre',unban:'Entsperrt'};
+const actionLabels={coins_set:'Coins gesetzt',coins_adjusted:'Coins angepasst',account_reset:'Spieler vollständig zurückgesetzt',partial_reset:'Teil-Reset',weapon_granted:'Waffe hinzugefügt',weapon_removed:'Waffe entfernt',warning:'Verwarnung',temporary_ban:'Temporäre Sperre',permanent_ban:'Permanente Sperre',unban:'Entsperrt'};
 let adminLiveChannel=null,adminLiveTimer=0,adminLivePollTimer=0;
 const css=`<style>
 #ui .adp-wrap{width:min(100%,900px);margin:auto;display:flex;flex-direction:column;gap:10px;text-align:left}
@@ -1936,7 +1980,9 @@ const css=`<style>
 function shell(){
  const stat=(title,value,color)=>`<div class="adp-stat"><small>${title}</small><b style="color:${color}">${Number(value)||0}</b></div>`;
  const tab=(id,text)=>`<button class="${A.section===id?'on':''}" onclick="adminSetSection('${id}')">${text}</button>`;
- show(`${css}<h1>ADMIN-ZENTRALE</h1><small>Angemeldet als @${esc(accountUsername())} · Daten geschützt durch Supabase-Rollenprüfung</small><div class="adp-wrap"><div id="adminNotice" class="wk-note" style="display:${A.notice?'block':'none'}">${esc(A.notice)}</div><div class="adp-stats">${stat('ACCOUNTS',A.stats.total,'#e6f5ff')}${stat('AKTIV',A.stats.active,'#7ce6a0')}${stat('GESPERRT',A.stats.banned,'#ffd36b')}${stat('PERMANENT',A.stats.permanent,'#ff7b7b')}${stat('VERWARNT',A.stats.warned,'#ffd36b')}</div><div class="adp-tabs">${tab('accounts','ACCOUNTS')}${tab('history','AKTIONSVERLAUF')}</div>${A.section==='accounts'?`<div class="adp-tools"><input id="adminSearch" placeholder="Name oder Account-ID suchen …" value="${esc(A.search)}" oninput="adminFilter(this.value)"><select id="adminSort" onchange="adminSetSort(this.value)"><option value="name">Name A–Z</option><option value="rp">Rangpunkte</option><option value="warn">Verwarnungen</option><option value="coins">Coins</option><option value="newest">Neueste Accounts</option></select></div><div class="adp-tabs">${[['all','ALLE'],['active','AKTIV'],['banned','GESPERRT'],['permanent','PERMANENT'],['warned','VERWARNT']].map(([id,text])=>`<button class="${A.status===id?'on':''}" onclick="adminSetView('${id}')">${text}</button>`).join('')}</div><div id="adminAccounts" class="adp-list"><div class="adp-empty">Accounts werden geladen …</div></div><div class="adp-pager"><button onclick="adminSetPage(-1)" ${A.page<=0?'disabled':''}>ZURÜCK</button><small id="adminPageInfo"></small><button onclick="adminSetPage(1)" ${((A.page+1)*A.size)>=A.total?'disabled':''}>WEITER</button></div>`:`<div id="adminHistory" class="adp-history"><div class="adp-empty">Verlauf wird geladen …</div></div>`}<div class="adp-foot"><button onclick="adminRefresh()">AKTUALISIEREN</button><button onclick="logoutAccount()">ABMELDEN</button><button onclick="menu(true)">ZURÜCK</button></div></div>`);
+ const accounts=`<div class="adp-tools"><input id="adminSearch" placeholder="Name oder Account-ID suchen …" value="${esc(A.search)}" oninput="adminFilter(this.value)"><select id="adminSort" onchange="adminSetSort(this.value)"><option value="name">Name A–Z</option><option value="online">Online zuerst</option><option value="rp">Rangpunkte</option><option value="warn">Verwarnungen</option><option value="coins">Coins</option><option value="newest">Neueste Accounts</option></select></div><div class="adp-tabs">${[['all','ALLE'],['active','AKTIV'],['banned','GESPERRT'],['permanent','PERMANENT'],['warned','VERWARNT']].map(([id,text])=>`<button class="${A.status===id?'on':''}" onclick="adminSetView('${id}')">${text}</button>`).join('')}</div><div id="adminAccounts" class="adp-list"><div class="adp-empty">Accounts werden geladen …</div></div><div class="adp-pager"><button onclick="adminSetPage(-1)" ${A.page<=0?'disabled':''}>ZURÜCK</button><small id="adminPageInfo"></small><button onclick="adminSetPage(1)" ${((A.page+1)*A.size)>=A.total?'disabled':''}>WEITER</button></div>`;
+ const history=`<div id="adminHistory" class="adp-history"><div class="adp-empty">Verlauf wird geladen …</div></div>`;
+ show(`${css}<h1>ADMIN-ZENTRALE</h1><small>Angemeldet als @${esc(accountUsername())} · Daten geschützt durch Supabase-Rollenprüfung</small><div class="adp-wrap"><div id="adminNotice" class="wk-note" style="display:${A.notice?'block':'none'}">${esc(A.notice)}</div><div class="adp-stats">${stat('ACCOUNTS',A.stats.total,'#e6f5ff')}${stat('ONLINE',A.stats.online,'#7ce6a0')}${stat('AKTIV',A.stats.active,'#7ce6a0')}${stat('GESPERRT',A.stats.banned,'#ffd36b')}${stat('PERMANENT',A.stats.permanent,'#ff7b7b')}${stat('VERWARNT',A.stats.warned,'#ffd36b')}</div><div class="adp-tabs">${tab('accounts','ACCOUNTS')}${tab('history','AKTIONSVERLAUF')}</div>${A.section==='accounts'?accounts:history}<div class="adp-foot"><button onclick="adminRefresh()">AKTUALISIEREN</button><button onclick="logoutAccount()">ABMELDEN</button><button onclick="menu(true)">ZURÜCK</button></div></div>`);
  U.className='wk';
  if(A.section==='accounts'){const sort=$('adminSort');if(sort)sort.value=A.sort;renderAccounts()}
 }
@@ -1944,7 +1990,7 @@ function renderAccounts(){
  const box=$('adminAccounts');if(!box)return;
  box.innerHTML=A.rows.length?A.rows.map(row=>{
   const color=statusColor(row),status=labelStatus(row),id=esc(String(row.id||'')),name=esc(row.username||'-');
-  return`<div class="adp-row"><div class="adp-main"><strong>@${name}</strong><small style="color:${color}">${esc(status)}</small><div class="adp-meta"><span>RP ${Number(row.rank_points)||0}</span><span>COINS ${Number(row.coins)||0}</span><span>WAFFEN ${Number(row.weapon_count)||0}</span><span>WARNUNGEN ${Number(row.warning_count)||0}</span><span>BEITRITT ${row.account_created_at?esc(new Date(row.account_created_at).toLocaleDateString('de-DE')):'-'}</span></div><small>${id}</small></div><div class="adp-actions"><button onclick="adminCoins('${id}','set')">COINS SETZEN</button><button onclick="adminCoins('${id}','adjust')">± COINS</button><button onclick="adminModerate('${id}','warn')">WARNEN</button><button onclick="adminModerate('${id}','ban1')">1 TAG</button><button onclick="adminModerate('${id}','banpermanent')">PERMANENT</button><button onclick="adminModerate('${id}','unban')">ENTSPERREN</button><button onclick="adminResetAccount('${id}')">RESET</button></div></div>`
+  return`<div class="adp-row"><div class="adp-main"><strong>@${name}</strong><small style="color:${color}">${esc(status)}</small><div class="adp-meta"><span style="color:${row.is_online?'#7ce6a0':'#8796a2'}">${row.is_online?'● ONLINE':'○ OFFLINE'}</span><span>RP ${Number(row.rank_points)||0}</span><span>COINS ${Number(row.coins)||0}</span><span>WAFFEN ${Number(row.weapon_count)||0}</span><span>WARNUNGEN ${Number(row.warning_count)||0}</span><span>BEITRITT ${row.account_created_at?esc(new Date(row.account_created_at).toLocaleDateString('de-DE')):'-'}</span></div><small>${id}</small></div><div class="adp-actions"><button onclick="adminCoins('${id}','set')">COINS SETZEN</button><button onclick="adminCoins('${id}','adjust')">± COINS</button><button onclick="adminModerate('${id}','warn')">WARNEN</button><button onclick="adminModerate('${id}','ban1')">1 TAG</button><button onclick="adminModerate('${id}','banpermanent')">PERMANENT</button><button onclick="adminModerate('${id}','unban')">ENTSPERREN</button><button onclick="adminResetSections('${id}')">TEIL-RESET</button><button onclick="adminWeapon('${id}',true)">WAFFE +</button><button onclick="adminWeapon('${id}',false)">WAFFE −</button><button onclick="adminResetAccount('${id}')">FULL RESET</button></div></div>`
  }).join(''):'<div class="adp-empty">Keine Accounts für diesen Filter gefunden.</div>';
  const info=$('adminPageInfo');if(info){const start=A.total?A.page*A.size+1:0,end=Math.min((A.page+1)*A.size,A.total);info.textContent=`${start}–${end} von ${A.total}`}
 }
@@ -2028,7 +2074,7 @@ window.adminSetView=function(view){
  A.status=view;A.page=0;shell();loadAccounts();
 };
 window.adminSetSort=function(sort){
- if(!['name','rp','warn','coins','newest'].includes(sort))return;
+ if(!['name','online','rp','warn','coins','newest'].includes(sort))return;
  A.sort=sort;A.page=0;shell();loadAccounts();
 };
 window.adminFilter=function(value){
@@ -2071,6 +2117,44 @@ window.adminModerate=async function(targetId,action){
   adminNotice('Moderationsaktion gespeichert.');await adminRefresh();
  }catch(error){console.error('Moderationsaktion fehlgeschlagen',error);adminNotice(error.message||'Moderationsaktion fehlgeschlagen.')}
 };
+async function adminWaitForSelfSync(targetId){
+ if(!accountUser||String(targetId)!==String(accountUser.id))return;
+ clearTimeout(coinSyncTimer);clearTimeout(weaponSyncTimer);
+ await Promise.all([coinSyncQueue,weaponSyncQueue,rankSaveQueue]);
+ clearTimeout(coinSyncTimer);clearTimeout(weaponSyncTimer);
+}
+window.adminResetSections=async function(targetId){
+ if(!(await adminReady()))return;
+ const input=window.prompt('Teil-Reset wählen, mehrere mit Komma trennen:\ncoins = Coins\nrank = Rang und Highscores\ninventory = Waffen, Tarnungen, Aufsätze, Upgrades\nmoderation = Sperren und Verwarnungen');
+ if(input===null)return;
+ const aliases={coins:'coins',münzen:'coins',rank:'rank',rang:'rank',inventory:'inventory',inventar:'inventory',moderation:'moderation',sperren:'moderation'};
+ const sections=[...new Set(input.split(',').map(value=>aliases[value.trim().toLowerCase()]).filter(Boolean))];
+ if(!sections.length)return adminNotice('Kein gültiger Bereich gewählt. Erlaubt: coins, rank, inventory, moderation.');
+ const row=A.rows.find(item=>String(item.id)===String(targetId)),name=row&&row.username||String(targetId).slice(0,8);
+ const labels={coins:'Coins',rank:'Rang und Highscores',inventory:'Waffen, Tarnungen, Aufsätze und Upgrades',moderation:'Sperren und Verwarnungen'};
+ const selected=sections.map(section=>labels[section]).join('; ');
+ if(!window.confirm(`Teil-Reset für @${name}:\n${selected}?`))return;
+ try{
+  await adminWaitForSelfSync(targetId);
+  const{error}=await authClient.rpc('admin_reset_player_sections',{target_user_id:targetId,sections});if(error)throw error;
+  if(String(targetId)===accountUser.id){await refreshAccountState();await loadRankFromSupabase(true)}
+  adminNotice(`Teil-Reset für @${name} durchgeführt: ${selected}.`);await adminRefresh();
+ }catch(error){console.error('Teil-Reset fehlgeschlagen',error);adminNotice(error.message||'Teil-Reset fehlgeschlagen.')}
+};
+window.adminWeapon=async function(targetId,grant){
+ if(!(await adminReady()))return;
+ const catalog=CAT.map(item=>`${item.id} — ${item.n}`).join('\n'),raw=window.prompt(`Waffen-ID ${grant?'zum Hinzufügen':'zum Entfernen'} eingeben:\n${catalog}`);
+ if(raw===null)return;
+ const weaponId=raw.trim().toLowerCase(),weapon=CAT.find(item=>item.id===weaponId);
+ if(!weapon)return adminNotice('Unbekannte Waffen-ID.');
+ const row=A.rows.find(item=>String(item.id)===String(targetId)),name=row&&row.username||String(targetId).slice(0,8);
+ try{
+  await adminWaitForSelfSync(targetId);
+  const{error}=await authClient.rpc('admin_change_weapon',{target_user_id:targetId,weapon_id:weapon.id,grant_weapon:grant});if(error)throw error;
+  if(String(targetId)===accountUser.id)await loadWeaponState();
+  adminNotice(`${weapon.n} für @${name} ${grant?'freigeschaltet':'entfernt'}.`);await adminRefresh();
+ }catch(error){console.error('Admin-Waffenaktion fehlgeschlagen',error);adminNotice(error.message||'Waffenaktion fehlgeschlagen.')}
+};
 window.adminCoins=async function(targetId,mode){
  if(!(await adminReady()))return;
  const row=A.rows.find(item=>String(item.id)===String(targetId)),name=row&&row.username||String(targetId).slice(0,8);
@@ -2090,11 +2174,14 @@ window.adminCoins=async function(targetId,mode){
 window.adminResetAccount=async function(targetId){
  if(!(await adminReady()))return;
  const row=A.rows.find(item=>String(item.id)===String(targetId)),name=row&&row.username||String(targetId).slice(0,8);
- if(!window.confirm(`@${name} zurücksetzen? Rangpunkte und Coins werden auf 0 gesetzt; Waffeninventar und Konto bleiben erhalten.`))return;
+ const summary=`Vollständiger Reset für @${name}:\n• Coins und Rangpunkte auf 0\n• Waffen, Aufsätze, Tarnungen und Upgrades auf Startzustand\n• Highscores gelöscht\n• Sperren und Verwarnungen entfernt\n• Login, Benutzername, Freunde und Aktionsverlauf bleiben erhalten`;
+ if(!window.confirm(summary))return;
+ if(window.prompt(`Zum Bestätigen den Benutzernamen eingeben: ${name}`)!==name)return adminNotice('Reset abgebrochen: Benutzername stimmt nicht überein.');
  try{
+  await adminWaitForSelfSync(targetId);
   const{error}=await authClient.rpc('admin_reset_account',{target_user_id:targetId});if(error)throw error;
-  if(String(targetId)===accountUser.id){coinSyncUid=accountUser.id;coinSyncedAmount=0;S.coins=0;S.rankPoints=0;persistLocal()}
-  adminNotice(`@${name}: Rangpunkte und Coins zurückgesetzt.`);await adminRefresh();
+  if(String(targetId)===accountUser.id){await refreshAccountState();await loadRankFromSupabase(true)}
+  adminNotice(`@${name}: Spielstand und Moderationsstatus vollständig zurückgesetzt.`);await adminRefresh();
  }catch(error){console.error('Account-Reset fehlgeschlagen',error);adminNotice(error.message||'Account konnte nicht zurückgesetzt werden.')}
 };
 })();
