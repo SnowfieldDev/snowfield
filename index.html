@@ -2195,7 +2195,7 @@ function adminWeaponPickerCards(){
  return weapons.map(item=>{
   const owned=picker.owned.includes(item.id),locked=!picker.grant&&BASEIDS.includes(item.id),disabled=picker.grant?owned:locked,selected=picker.selectedId===item.id;
   const state=owned?'IM INVENTAR':locked?'STARTWAFFE NICHT ENTFERNBAR':picker.grant?'AUSWÄHLEN':'ENTFERNEN';
-  return`<button class="adp-weapon-card${selected?' selected':''}${disabled?' disabled':''}" ${disabled?'disabled':''} onclick="adminSelectWeapon('${item.id}')" style="--weapon-rarity:${RAR[item.q].c}"><span class="adp-weapon-art">${wSVG(item,48)}</span><b>${esc(item.n)}</b><small>${RAR[item.q].n} · ${state}</small></button>`
+  return`<button class="adp-weapon-card${selected?' selected':''}${disabled?' disabled':''}" ${disabled?'disabled':''} onclick="adminSelectWeapon('${item.id}')" style="--weapon-rarity:${RAR[item.q].c}"><span class="adp-weapon-art">${wSVG(item,82)}</span><b>${esc(item.n)}</b><small>${RAR[item.q].n} · ${state}</small></button>`
  }).join('')||'<div class="adp-empty">Keine passenden Waffen gefunden.</div>'
 }
 function adminKnifeModel(weapon){
@@ -2247,19 +2247,20 @@ function renderAdminWeaponPicker(){
  #ui .adp-weapon-picker-tools{grid-column:1/-1;display:flex;gap:7px;flex-wrap:wrap}
  #ui .adp-weapon-picker-tools input{flex:1 1 180px;width:auto;text-align:left}
  #ui .adp-weapon-picker-tools select{width:auto}
- #ui .adp-weapon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:6px;max-height:52vh;overflow:auto;align-content:start;padding:2px}
- #ui .adp-weapon-card{min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;border:1px solid var(--weapon-rarity);background:#07131ecc;text-align:center}
- #ui .adp-weapon-card.selected{outline:2px solid #e6f5ff;outline-offset:1px;background:#123047}
- #ui .adp-weapon-card.disabled{opacity:.42;cursor:not-allowed}
- #ui .adp-weapon-art{width:100%;height:44px;display:grid;place-items:center}
- #ui .adp-weapon-card b{font-size:10px;overflow-wrap:anywhere}
- #ui .adp-weapon-card small{font-size:8px;line-height:1.3}
+ #ui .adp-weapon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:9px;max-height:58vh;overflow:auto;align-content:start;padding:4px}
+ #ui .adp-weapon-card{min-width:0;min-height:145px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:9px;border:2px solid var(--weapon-rarity);border-radius:8px;background:linear-gradient(155deg,#102232,#071019 76%);text-align:center;box-shadow:inset 0 0 18px color-mix(in srgb,var(--weapon-rarity) 15%,transparent)}
+ #ui .adp-weapon-card.selected{outline:3px solid #e6f5ff;outline-offset:1px;background:linear-gradient(155deg,#1d4058,#0b1c2a 76%)}
+ #ui .adp-weapon-card.disabled{opacity:.5;cursor:not-allowed}
+ #ui .adp-weapon-art{width:100%;height:88px;display:grid;place-items:center;padding:3px 6px;border:1px solid #ffffff20;border-radius:5px;background:radial-gradient(ellipse,#344a58 0%,#111d27 70%);overflow:hidden}
+ #ui .adp-weapon-art svg{width:100%;height:82px;filter:drop-shadow(0 2px 4px #000)}
+ #ui .adp-weapon-card b{font-size:12px;line-height:1.25;overflow-wrap:anywhere}
+ #ui .adp-weapon-card small{font-size:9px;line-height:1.35}
  #ui .adp-weapon-preview{min-height:290px;display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid #55b7ff55;background:#07131ecc}
  #ui .adp-weapon-preview-stage{min-height:180px;display:grid;place-items:center;background:radial-gradient(ellipse,#243644 0%,#071019 72%)}
  #ui .adp-weapon-preview-stage canvas{width:100%;height:100%;min-height:180px;cursor:grab;touch-action:none}
  #ui .adp-weapon-preview small{color:#9dbad0}
  #ui .adp-weapon-picker-footer{grid-column:1/-1;display:flex;justify-content:flex-end;gap:7px;flex-wrap:wrap}
- @media(max-width:680px){#ui .adp-weapon-picker{grid-template-columns:1fr}#ui .adp-weapon-picker-head,#ui .adp-weapon-picker-tools,#ui .adp-weapon-picker-footer{grid-column:1}#ui .adp-weapon-preview{min-height:230px}#ui .adp-weapon-grid{max-height:38vh}}
+ @media(max-width:680px){#ui .adp-weapon-picker{grid-template-columns:1fr}#ui .adp-weapon-picker-head,#ui .adp-weapon-picker-tools,#ui .adp-weapon-picker-footer{grid-column:1}#ui .adp-weapon-preview{min-height:230px}#ui .adp-weapon-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));max-height:42vh}}
  </style>`;
  const name=esc(picker.targetName);
  show(`${css}<div class="adp-weapon-picker"><div class="adp-weapon-picker-head"><div><h1>${picker.grant?'WAFFE GEBEN':'WAFFE ENTFERNEN'}</h1><small>@${name} · ${picker.owned.length} Waffen im Inventar</small></div><button onclick="adminCancelWeaponPicker()">ZURÜCK</button></div>${picker.error?`<div class="wk-note" style="grid-column:1/-1">${esc(picker.error)}</div>`:''}<div class="adp-weapon-picker-tools"><input id="adminWeaponSearch" placeholder="Waffe suchen …" value="${esc(picker.search)}" oninput="adminWeaponSearch(this.value)"><select onchange="adminWeaponSlot(this.value)">${slotOptions.map(([value,label])=>`<option value="${value}"${picker.slot===value?' selected':''}>${label}</option>`).join('')}</select></div><div id="adminWeaponChoices" class="adp-weapon-grid">${adminWeaponPickerCards()}</div><div class="adp-weapon-preview"><div id="adminWeaponPreview" class="adp-weapon-preview-stage">${selected?'':'<small>Wähle eine Waffe für die 3D-Vorschau.</small>'}</div><b>${selected?esc(selected.n):'Keine Waffe ausgewählt'}</b><small>${selected?`${RAR[selected.q].n} · ${selected.knife?'Nahkampf · Schaden '+selected.d:'Schaden '+selected.d+' · Magazin '+selected.mag}`:'Für diese Aktion gibt es keine passende Waffe.'}</small>${selected?`<button class="menu-primary" onclick="adminApplyWeapon()">${picker.grant?'DIESE WAFFE GEBEN':'DIESE WAFFE ENTFERNEN'}</button>`:''}</div><div class="adp-weapon-picker-footer"><button onclick="adminCancelWeaponPicker()">ABBRECHEN</button></div></div>`);
