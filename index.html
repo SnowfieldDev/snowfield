@@ -130,6 +130,10 @@ button.wk-go{background:linear-gradient(135deg,#2178b5,#123d61);color:#fff}butto
 #ui.wk .trade-weapon svg{width:84px;height:38px}
 #ui.wk .trade-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;align-items:center}
 #ui.wk .trade-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.trade-room-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px}
+.trade-offers{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid #55b7ff55;background:#07121d;border-radius:6px}
+.trade-offer-card{min-height:84px;cursor:default}
+.trade-locked{opacity:.52;cursor:not-allowed}
 .wk-nav{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding-top:4px}.wk-nav button{flex:1 1 140px}
 .wk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
 .wk-slot{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--rc);border-radius:8px;background:linear-gradient(160deg,#0d2a44,#07121d)}
@@ -1193,10 +1197,10 @@ function accountUsername(){return accountUser&&accountUser.user_metadata&&accoun
 function updateAccountButton(){const b=$('accountButton');if(b)b.textContent=accountUser?'FREUNDE · '+accountUsername():'KONTO / FREUNDE'}
 async function refreshAdminStatus(redraw=false){const uid=accountUser&&accountUser.id;if(!authClient||!uid||accountBlocked||accountGatePending){isAdminUser=false;return false}isAdminUser=false;try{const{data,error}=await authClient.rpc('is_admin');if(!accountUser||accountUser.id!==uid)return false;isAdminUser=!error&&data===true&&accountUsername().toLowerCase()==='maxadmin'}catch(e){isAdminUser=false;console.error('Admin-Rechte konnten nicht geprüft werden',e)}if(redraw&&mode==='menu')menu(true);return isAdminUser}
 function initAccountSystem(){if(!accountConfigured())return;try{authClient=window.supabase.createClient(SB_URL,SB_ANON_KEY);authClient.auth.onAuthStateChange((_event,session)=>{accountUser=session&&session.user||null;isAdminUser=false;updateAccountButton();if(accountUser){accountGatePending=true;showAccountLock('KONTO WIRD GEPRÜFT','Bitte warten, der Kontostatus wird geprüft.');setTimeout(async()=>{if(await refreshAccountState()){const uid=accountUser.id;rankLoadedUid='';await loadRankFromSupabase();startSocialRealtime(uid);await refreshAdminStatus(true);weaponSyncUid=uid;loadWeaponState()}},0)}else{accountBlocked=false;accountGatePending=false;coinSyncUid='';coinSyncedAmount=null;weaponSyncUid='';weaponSyncedIds='';clearTimeout(coinSyncTimer);clearTimeout(weaponSyncTimer);if(accountStateTimer){clearInterval(accountStateTimer);accountStateTimer=0}clearAccountLock();rankLoadedUid='';stopSocialRealtime()}});authClient.auth.getSession().then(async({data,error})=>{if(error)throw error;accountUser=data.session&&data.session.user||null;isAdminUser=false;updateAccountButton();if(accountUser){accountGatePending=true;showAccountLock('KONTO WIRD GEPRÜFT','Bitte warten, der Kontostatus wird geprüft.');if(await refreshAccountState()){const uid=accountUser.id;loadRankFromSupabase();startSocialRealtime(uid);refreshAdminStatus(true);weaponSyncUid=uid;loadWeaponState()}}else{accountBlocked=false;accountGatePending=false;clearAccountLock()}}).catch(e=>{console.error('Gespeicherte Anmeldung konnte nicht geladen werden',e);accountBlocked=true;accountGatePending=false;showAccountLock('KONTOSTATUS NICHT VERFÜGBAR','Der Kontostatus kann gerade nicht geprüft werden. Bitte lade die Seite erneut.')})}catch(e){console.error('Supabase konnte nicht initialisiert werden',e)}}
-function startSocialRealtime(uid){if(!authClient)return;stopSocialRealtime();socialChannel=authClient.channel('snowfield-social-'+uid).on('postgres_changes',{event:'*',schema:'public',table:'friend_requests',filter:'recipient_id=eq.'+uid},()=>socialChanged('Neue Freundschaftsanfrage')).on('postgres_changes',{event:'*',schema:'public',table:'friend_requests',filter:'sender_id=eq.'+uid},()=>socialChanged('Freundschaftsanfrage aktualisiert')).on('postgres_changes',{event:'INSERT',schema:'public',table:'lobby_invites',filter:'recipient_id=eq.'+uid},()=>socialChanged('Neue Lobby-Einladung')).on('postgres_changes',{event:'UPDATE',schema:'public',table:'lobby_invites',filter:'sender_id=eq.'+uid},()=>socialChanged('Lobby-Einladung aktualisiert')).on('postgres_changes',{event:'*',schema:'public',table:'weapon_trades',filter:'recipient_id=eq.'+uid},()=>{if($('tradeLists'))tradeScreen();else if(mode!=='play')say('Neues Waffen-Trade-Angebot',4)}).on('postgres_changes',{event:'*',schema:'public',table:'weapon_trades',filter:'sender_id=eq.'+uid},()=>{if($('tradeLists'))tradeScreen()}).on('postgres_changes',{event:'*',schema:'public',table:'open_lobby_presence'},()=>{if($('friendsPage'))socialChanged('')}).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Freunde-Echtzeitverbindung:',status)})}
+function startLegacySocialRealtime(uid){if(!authClient)return;stopSocialRealtime();socialChannel=authClient.channel('snowfield-social-'+uid).on('postgres_changes',{event:'*',schema:'public',table:'friend_requests',filter:'recipient_id=eq.'+uid},()=>socialChanged('Neue Freundschaftsanfrage')).on('postgres_changes',{event:'*',schema:'public',table:'friend_requests',filter:'sender_id=eq.'+uid},()=>socialChanged('Freundschaftsanfrage aktualisiert')).on('postgres_changes',{event:'INSERT',schema:'public',table:'lobby_invites',filter:'recipient_id=eq.'+uid},()=>socialChanged('Neue Lobby-Einladung')).on('postgres_changes',{event:'UPDATE',schema:'public',table:'lobby_invites',filter:'sender_id=eq.'+uid},()=>socialChanged('Lobby-Einladung aktualisiert')).on('postgres_changes',{event:'*',schema:'public',table:'weapon_trades',filter:'recipient_id=eq.'+uid},()=>{if($('tradeLists'))tradeScreen();else if(mode!=='play')say('Neues Waffen-Trade-Angebot',4)}).on('postgres_changes',{event:'*',schema:'public',table:'weapon_trades',filter:'sender_id=eq.'+uid},()=>{if($('tradeLists'))tradeScreen()}).on('postgres_changes',{event:'*',schema:'public',table:'open_lobby_presence'},()=>{if($('friendsPage'))socialChanged('')}).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Freunde-Echtzeitverbindung:',status)})}
 function startAccountStatusRealtime(uid){if(!authClient)return;accountStateChannel=authClient.channel('snowfield-account-state-'+uid).on('postgres_changes',{event:'UPDATE',schema:'public',table:'profiles',filter:'id=eq.'+uid},()=>refreshAccountState()).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Konto-Echtzeitverbindung:',status)})}
 function stopAccountStatusRealtime(){if(accountStateChannel&&authClient)authClient.removeChannel(accountStateChannel);accountStateChannel=null}
-function stopSocialRealtime(){if(socialChannel&&authClient)authClient.removeChannel(socialChannel);socialChannel=null}
+function stopSocialRealtime(){if(socialChannel&&authClient)authClient.removeChannel(socialChannel);socialChannel=null;if(tradeRoomChannel&&authClient)authClient.removeChannel(tradeRoomChannel);tradeRoomChannel=null}
 function socialChanged(message){if($('friendsPage')){clearTimeout(socialRefreshTimer);socialRefreshTimer=setTimeout(()=>renderFriends(socialReturn),250)}else if(message&&mode!=='play')say(message+' – öffne Freunde',4)}
 async function refreshOpenLobbyPresence(){if(!authClient||!accountUser||!isHost||!netGame||MAPK!=='openlobby'||!RC)return;try{const{error}=await authClient.from('open_lobby_presence').upsert({user_id:accountUser.id,lobby_code:RC,expires_at:new Date(Date.now()+45000).toISOString()},{onConflict:'user_id'});if(error)throw error;openLobbyPresenceErrorAt=0}catch(e){console.error('Open-Lobby-Präsenz konnte nicht aktualisiert werden',e);if(Date.now()-openLobbyPresenceErrorAt>60000){openLobbyPresenceErrorAt=Date.now();say('Freundesbeitritt nicht verfügbar. Bitte die neue Supabase-Migration ausführen.',6)}}}
 function startOpenLobbyPresence(){if(!authClient||!accountUser)return;stopOpenLobbyPresence();openLobbyPresenceUserId=accountUser.id;refreshOpenLobbyPresence();openLobbyPresenceTimer=setInterval(refreshOpenLobbyPresence,15000)}
@@ -1270,47 +1274,113 @@ async function loadWeaponState(){
   persistLocal();applyLoadout();
  }catch(e){console.error('Waffenstand konnte nicht geladen werden',e);weaponSyncUid=uid;say('Waffenstand konnte nicht online geladen werden',4)}
 }
-let tradeOfferId='';
-window.tradePick=id=>{if(!S.own.includes(id)||!CATM[id])return;tradeOfferId=id;tradeScreen()};
+let tradeRoomId='',tradeRoomState=null,tradeRoomChannel=null;
 async function tradeScreen(note=''){
  if(!authClient||!accountUser){openAccount('menu');return accountScreen(false,'Für Waffen-Trades melde dich zuerst an.')}
+ tradeRoomId='';tradeRoomState=null;
  await loadWeaponState();
  const owned=S.own.filter(id=>CATM[id]);
- if(!owned.includes(tradeOfferId))tradeOfferId=owned[0]||'';
- const inventory=owned.length?owned.map(id=>{const c=CATM[id];return`<button class="wk-w trade-weapon${id===tradeOfferId?' on':''}" style="--rc:${RAR[c.q].c}" onclick="tradePick('${id}')">${wSVG(c,76)}<b>${esc(c.n)}</b><small>${RAR[c.q].n}</small></button>`}).join(''):'<small>Dein Inventar enthält keine Waffen.</small>';
- show(`<div class="wk-top"><h1>WAFFEN-TRADE</h1><span class="wk-chip">${owned.length} WAFFEN</span></div><small>${esc(accountUsername())} · Wähle eine Waffe aus deinem Inventar zum Anbieten.</small>${note?`<div class="wk-note">${esc(note)}</div>`:''}<div class="wk-sec">DEIN INVENTAR · ${owned.length} WAFFEN</div><div class="wk-coll trade-inventory">${inventory}</div><p>TRADE ERSTELLEN</p><div class="trade-controls"><input id="tradeUsername" maxlength="12" autocomplete="off" placeholder="Empfänger"><input id="tradeOffer" type="hidden" value="${esc(tradeOfferId)}"><select id="tradeRequest">${CAT.filter(c=>!BASEIDS.includes(c.id)).map(c=>`<option value="${esc(c.id)}">${esc(c.n)}</option>`).join('')}</select><button class="wk-go" onclick="createWeaponTrade()">ANGEBOT SENDEN</button></div><div class="trade-lists" id="tradeLists"><small>Angebote werden geladen …</small></div><button onclick="menu(true)">ZURÜCK</button>`);
+ const inventory=owned.map(id=>{const c=CATM[id];return`<div class="wk-w trade-weapon" style="--rc:${RAR[c.q].c}">${wSVG(c,48)}<b>${esc(c.n)}</b><small>${RAR[c.q].n}</small></div>`}).join('');
+ show(`<div class="wk-top"><h1>WAFFEN-TRADE</h1><span class="wk-chip">${owned.length} WAFFEN</span></div><small>${esc(accountUsername())} · Sende zuerst eine Einladung. Im Trade-Raum wählt jeder seine Angebote per Klick.</small>${note?`<div class="wk-note">${esc(note)}</div>`:''}<div class="wk-sec">DEIN INVENTAR · ${owned.length} WAFFEN</div><div class="wk-coll trade-inventory">${inventory||'<small>Dein Inventar enthält keine Waffen.</small>'}</div><p>SPIELER EINLADEN</p><div class="trade-controls"><input id="tradeUsername" maxlength="12" autocomplete="off" placeholder="Spielername"><button class="wk-go" onclick="createWeaponTrade()">EINLADUNG SENDEN</button></div><div class="trade-lists" id="tradeLists"><small>Einladungen werden geladen …</small></div><button onclick="menu(true)">ZURÜCK</button>`);
  U.className='wk';
  try{
   const uid=accountUser.id;
-  const{data,error}=await authClient.from('weapon_trades').select('id,sender_id,recipient_id,offer_weapon_id,request_weapon_id,status,created_at,expires_at').or(`sender_id.eq.${uid},recipient_id.eq.${uid}`).eq('status','pending').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false});
+  const{data,error}=await authClient.from('weapon_trade_rooms').select('id,creator_id,recipient_id,status,created_at').or(`creator_id.eq.${uid},recipient_id.eq.${uid}`).in('status',['invited','active']).order('created_at',{ascending:false});
   if(error)throw error;
-  const rows=data||[];
-  const ids=[...new Set(rows.flatMap(r=>[r.sender_id,r.recipient_id]))];
-  const profiles=ids.length?(await authClient.from('profiles').select('id,username').in('id',ids)).data||[]:[];
-  const names=Object.fromEntries(profiles.map(p=>[p.id,p.username]));
-  const incoming=rows.filter(r=>r.recipient_id===uid).map(r=>`<div class="r"><span>@${esc(names[r.sender_id]||'Spieler')} bietet <b>${esc(CATM[r.offer_weapon_id]?.n||r.offer_weapon_id)}</b> gegen <b>${esc(CATM[r.request_weapon_id]?.n||r.request_weapon_id)}</b></span><button onclick="respondWeaponTrade('${r.id}','accepted')">ANNEHMEN</button><button onclick="respondWeaponTrade('${r.id}','declined')">ABLEHNEN</button></div>`).join('');
-  const outgoing=rows.filter(r=>r.sender_id===uid).map(r=>`<div class="r"><span>An @${esc(names[r.recipient_id]||'Spieler')}: <b>${esc(CATM[r.offer_weapon_id]?.n||r.offer_weapon_id)}</b> gegen <b>${esc(CATM[r.request_weapon_id]?.n||r.request_weapon_id)}</b></span><button onclick="respondWeaponTrade('${r.id}','cancelled')">ZURÜCKNEHMEN</button></div>`).join('');
-  const el=$('tradeLists');if(el)el.innerHTML=`<section class="socialList"><small>EINGEHEND</small>${incoming||'<small>Keine eingehenden Trades.</small>'}</section><section class="socialList"><small>AUSGEHEND</small>${outgoing||'<small>Keine offenen Trades.</small>'}</section>`;
- }catch(e){console.error('Trade-Angebote konnten nicht geladen werden',e);const el=$('tradeLists');if(el)el.innerHTML=`<small style="color:#ff7777">${esc(e.message||'Trades konnten nicht geladen werden.')}</small>`}
+  const rows=data||[],ids=[...new Set(rows.flatMap(r=>[r.creator_id,r.recipient_id]))];
+  const profileResult=ids.length?await authClient.from('profiles').select('id,username').in('id',ids):{data:[],error:null};
+  if(profileResult.error)throw profileResult.error;
+  const names=Object.fromEntries((profileResult.data||[]).map(p=>[p.id,p.username]));
+  const incoming=rows.filter(r=>r.recipient_id===uid&&r.status==='invited').map(r=>`<div class="r"><span>Einladung von <b>@${esc(names[r.creator_id]||'Spieler')}</b></span><button onclick="respondWeaponTrade('${r.id}',true)">ANNEHMEN</button><button onclick="respondWeaponTrade('${r.id}',false)">ABLEHNEN</button></div>`).join('');
+  const outgoing=rows.filter(r=>r.creator_id===uid&&r.status==='invited').map(r=>`<div class="r"><span>Einladung an <b>@${esc(names[r.recipient_id]||'Spieler')}</b> · wartet auf Antwort</span></div>`).join('');
+  const active=rows.filter(r=>r.status==='active').map(r=>{const other=r.creator_id===uid?r.recipient_id:r.creator_id;return`<div class="r"><span>Trade-Raum mit <b>@${esc(names[other]||'Spieler')}</b></span><button onclick="tradeRoomScreen('${r.id}')">ÖFFNEN</button></div>`}).join('');
+  const el=$('tradeLists');if(el)el.innerHTML=`<section class="socialList"><small>EINGEHENDE EINLADUNGEN</small>${incoming||'<small>Keine eingehenden Einladungen.</small>'}</section><section class="socialList"><small>VERSENDETE EINLADUNGEN</small>${outgoing||'<small>Keine offenen Einladungen.</small>'}</section><section class="socialList"><small>AKTIVE TRADE-RÄUME</small>${active||'<small>Keine aktiven Trade-Räume.</small>'}</section>`;
+ }catch(e){console.error('Trade-Einladungen konnten nicht geladen werden',e);const el=$('tradeLists');if(el)el.innerHTML=`<small style="color:#ff7777">${esc(e.message||'Trades konnten nicht geladen werden.')}</small>`}
 }
 async function createWeaponTrade(){
  if(!authClient||!accountUser)return;
  const username=(($('tradeUsername')||{}).value||'').trim();
- const offer=(($('tradeOffer')||{}).value||''),request=(($('tradeRequest')||{}).value||'');
  if(!/^[A-Za-z0-9_]{3,12}$/.test(username))return tradeScreen('Ungültiger Empfängername.');
- if(!offer||!request||offer===request)return tradeScreen('Wähle zwei unterschiedliche Waffen.');
- if(!S.own.includes(offer))return tradeScreen('Diese angebotene Waffe besitzt du nicht.');
  try{
   const target=await authClient.from('profiles').select('id,username').eq('username_key',username.toLowerCase()).maybeSingle();
-  if(target.error)throw target.error;if(!target.data)return tradeScreen('Empfänger nicht gefunden.');
+  if(target.error)throw target.error;
+  if(!target.data)return tradeScreen('Empfänger nicht gefunden.');
   if(target.data.id===accountUser.id)return tradeScreen('Du kannst nicht mit dir selbst traden.');
-  const{error}=await authClient.rpc('create_weapon_trade',{recipient_user_id:target.data.id,offered_weapon_id:offer,requested_weapon_id:request});
-  if(error)throw error;tradeScreen('Trade-Angebot gesendet.');
- }catch(e){console.error('Trade-Angebot fehlgeschlagen',e);tradeScreen(e.message||'Trade-Angebot konnte nicht gesendet werden.')}
+  const{error}=await authClient.rpc('create_weapon_trade_invite',{recipient_user_id:target.data.id});
+  if(error)throw error;
+  await tradeScreen('Trade-Einladung gesendet.');
+ }catch(e){console.error('Trade-Einladung fehlgeschlagen',e);await tradeScreen(e.message||'Trade-Einladung konnte nicht gesendet werden.')}
 }
-async function respondWeaponTrade(id,status){
- if(!authClient||!accountUser||!['accepted','declined','cancelled'].includes(status))return;
- try{const{error}=await authClient.rpc('respond_weapon_trade',{trade_id:id,new_status:status});if(error)throw error;await loadWeaponState();tradeScreen(status==='accepted'?'Trade erfolgreich abgeschlossen.':status==='cancelled'?'Trade zurückgenommen.':'Trade abgelehnt.')}catch(e){console.error('Trade-Antwort fehlgeschlagen',e);tradeScreen(e.message||'Trade konnte nicht verarbeitet werden.')}
+async function respondWeaponTrade(id,accept){
+ if(!authClient||!accountUser)return;
+ try{
+  const{error}=await authClient.rpc('respond_weapon_trade_invite',{trade_room_id:id,accept_invite:accept});
+  if(error)throw error;
+  if(accept)await tradeRoomScreen(id);else await tradeScreen('Einladung abgelehnt.');
+ }catch(e){console.error('Trade-Einladung konnte nicht beantwortet werden',e);await tradeScreen(e.message||'Einladung konnte nicht verarbeitet werden.')}
+}
+async function tradeRoomScreen(id,note=''){
+ if(!authClient||!accountUser){openAccount('menu');return}
+ tradeRoomId=id;tradeRoomState=null;
+ show('<div class="wk-top"><h1>TRADE-RAUM</h1></div><small>Trade-Raum wird geladen …</small>');U.className='wk';
+ try{
+  await loadWeaponState();
+  const{data:room,error}=await authClient.from('weapon_trade_rooms').select('*').eq('id',id).single();
+  if(error)throw error;
+  const uid=accountUser.id;
+  if(room.status==='completed'){
+   await loadWeaponState();
+   show(`<div class="wk-top"><h1>TRADE ABGESCHLOSSEN</h1></div><div class="wk-note">Der Waffentausch wurde sicher in Supabase gespeichert.</div><button class="wk-go" onclick="tradeScreen()">ZURÜCK ZU TRADES</button>`);
+   U.className='wk';return
+  }
+  if(room.status!=='active')return tradeScreen('Dieser Trade-Raum ist nicht mehr aktiv.');
+  if(uid!==room.creator_id&&uid!==room.recipient_id)throw new Error('Du bist nicht Teilnehmer dieses Trade-Raums.');
+  const mineIsCreator=uid===room.creator_id;
+  const mine=mineIsCreator?room.creator_offer:room.recipient_offer;
+  const theirs=mineIsCreator?room.recipient_offer:room.creator_offer;
+  const myConfirmed=mineIsCreator?room.creator_confirmed:room.recipient_confirmed;
+  const otherId=mineIsCreator?room.recipient_id:room.creator_id;
+  const{data:profile,error:profileError}=await authClient.from('profiles').select('username').eq('id',otherId).maybeSingle();
+  if(profileError)throw profileError;
+  tradeRoomState={id,room,mine:mine||[]};
+  const owned=S.own.filter(weaponId=>CATM[weaponId]);
+  const inventory=owned.map(weaponId=>{const c=CATM[weaponId],tradeable=!BASEIDS.includes(weaponId),selected=(mine||[]).includes(weaponId);return`<button class="wk-w trade-weapon${selected?' on':''}${tradeable?'':' trade-locked'}" style="--rc:${RAR[c.q].c}" ${tradeable?`onclick="toggleTradeWeapon('${weaponId}')"`:'disabled title="Starterwaffen sind nicht handelbar"'}>${wSVG(c,56)}<b>${esc(c.n)}</b><small>${tradeable?(selected?'IM ANGEBOT':'KLICKEN ZUM ANBIETEN'):'STARTERWAFFE'}</small></button>`}).join('');
+  const offerCards=ids=>ids.length?ids.map(weaponId=>{const c=CATM[weaponId];return`<div class="wk-w trade-offer-card" style="--rc:${c?RAR[c.q].c:'#55b7ff'}">${c?wSVG(c,48):''}<b>${esc(c?c.n:weaponId)}</b></div>`}).join(''):'<small>Noch keine Waffen ausgewählt.</small>';
+  const otherName=profile&&profile.username||'Spieler';
+  show(`<div class="wk-top"><h1>TRADE-RAUM</h1><span class="wk-chip">MIT @${esc(otherName)}</span></div><small>Klicke Waffen aus deinem Inventar an, um sie in dein Angebotsfeld zu legen. Klicke erneut zum Entfernen.</small>${note?`<div class="wk-note">${esc(note)}</div>`:''}<div class="trade-room-grid"><section><div class="wk-sec">DEIN INVENTAR · ${owned.length} WAFFEN</div><div class="wk-coll trade-inventory">${inventory||'<small>Dein Inventar enthält keine Waffen.</small>'}</div></section><section class="trade-offers"><div class="wk-sec">DEIN ANGEBOT</div><div class="wk-coll">${offerCards(mine||[])}</div><div class="wk-sec">ANGEBOT VON @${esc(otherName)}</div><div class="wk-coll">${offerCards(theirs||[])}</div></section></div><small>${myConfirmed?'Du hast bestätigt. Warte auf die andere Person.':'Prüfe beide Angebote und bestätige den Tausch.'}</small><div class="wk-nav"><button class="wk-go" onclick="confirmWeaponTrade()">${myConfirmed?'BESTÄTIGT · WARTEN':'TRADE BESTÄTIGEN'}</button><button onclick="cancelWeaponTrade()">TRADE ABBRECHEN</button><button onclick="tradeScreen()">ZURÜCK</button></div>`);
+  U.className='wk';
+ }catch(e){console.error('Trade-Raum konnte nicht geladen werden',e);show(`<div class="wk-top"><h1>TRADE-RAUM</h1></div><div class="wk-note">${esc(e.message||'Trade-Raum konnte nicht geladen werden.')}</div><button onclick="tradeScreen()">ZURÜCK</button>`);U.className='wk'}
+}
+async function toggleTradeWeapon(id){
+ if(!tradeRoomState||!CATM[id]||BASEIDS.includes(id))return;
+ const roomId=tradeRoomState.id,next=tradeRoomState.mine.slice(),index=next.indexOf(id);
+ if(index>=0)next.splice(index,1);else next.push(id);
+ try{const{error}=await authClient.rpc('set_my_weapon_trade_offer',{trade_room_id:roomId,weapon_ids:next});if(error)throw error;await tradeRoomScreen(roomId)}
+ catch(e){console.error('Trade-Angebot konnte nicht aktualisiert werden',e);await tradeRoomScreen(roomId,e.message||'Angebot konnte nicht aktualisiert werden.')}
+}
+async function confirmWeaponTrade(){
+ if(!tradeRoomState)return;
+ const roomId=tradeRoomState.id;
+ try{const{data,error}=await authClient.rpc('confirm_weapon_trade',{trade_room_id:roomId});if(error)throw error;if(data){await loadWeaponState();await tradeRoomScreen(roomId)}else await tradeRoomScreen(roomId,'Bestätigt – der Tausch wird ausgeführt, sobald die andere Person ebenfalls bestätigt.')}
+ catch(e){console.error('Trade konnte nicht bestätigt werden',e);await tradeRoomScreen(roomId,e.message||'Trade konnte nicht bestätigt werden.')}
+}
+async function cancelWeaponTrade(){
+ if(!tradeRoomState)return;
+ const roomId=tradeRoomState.id;
+ try{const{error}=await authClient.rpc('cancel_weapon_trade_room',{trade_room_id:roomId});if(error)throw error;tradeRoomState=null;await tradeScreen('Trade-Raum abgebrochen.')}
+ catch(e){console.error('Trade-Raum konnte nicht abgebrochen werden',e);await tradeRoomScreen(roomId,e.message||'Trade-Raum konnte nicht abgebrochen werden.')}
+}
+function startSocialRealtime(uid){
+ startLegacySocialRealtime(uid);
+ if(!authClient)return;
+ tradeRoomChannel=authClient.channel('snowfield-trade-rooms-'+uid)
+  .on('postgres_changes',{event:'*',schema:'public',table:'weapon_trade_rooms'},payload=>{
+   const room=payload.new||payload.old;
+   if(tradeRoomId&&room&&room.id===tradeRoomId&&U.className==='wk')tradeRoomScreen(tradeRoomId);
+   else if($('tradeLists'))tradeScreen();
+   else if(payload.eventType==='INSERT'&&room&&room.recipient_id===uid&&mode!=='play')say('Neue Waffen-Trade-Einladung',4);
+  })
+  .subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Trade-Echtzeitverbindung:',status)})
 }
 const FMT={sens:v=>v.toFixed(1)+'×',vol:v=>Math.round(v*100)+'%',fov:v=>v+'°',fogm:v=>Math.round(v*100)+'%',bright:v=>Math.round(v*100)+'%'};
 const rg=(l,k,mn,mx,st,af='')=>`<div class=r>${l}<span><input type=range min=${mn} max=${mx} step=${st} value=${S[k]} oninput="S.${k}=+this.value;this.nextElementSibling.textContent=FMT.${k}(S.${k});${af}save()"> <b>${FMT[k](S[k])}</b></span></div>`;
@@ -1489,8 +1559,39 @@ wBars=c=>wStat(c).map(([n,v])=>`<div class="wk-st"><span>${n}</span><div class="
 function locker(note){CASEBUSY=false;const own=S.own.length,tot=CAT.length,cases=Object.entries(CASES).map(([k,c])=>{const rc=k=='elite'?RAR.legendary.c:RAR.epic.c,seg=Object.entries(c.w),ok=S.coins>=c.p;return`<div class="wk-case" style="--rc:${rc}"><div class="wk-crate"><svg viewBox="0 0 64 48"><rect x="4" y="12" width="56" height="32" rx="3" fill="#0b1b2b" stroke="${rc}" stroke-width="2"/><rect x="4" y="12" width="56" height="9" fill="${rc}" opacity=".35"/><rect x="26" y="20" width="12" height="12" rx="2" fill="${rc}"/><path d="M8 12 L14 4 H50 L56 12" fill="none" stroke="${rc}" stroke-width="2"/></svg></div><b>${c.n}</b><div class="wk-odds">${seg.map(([q,v])=>`<i style="flex:${v};background:${RAR[q].c}" title="${RAR[q].n} ${v}%"></i>`).join('')}</div><small>${seg.map(([q,v])=>`<span style="color:${RAR[q].c}">${RAR[q].n} ${v}%</span>`).join(' · ')}</small><button class="${ok?'wk-go':'wk-no'}" onclick="openCase('${k}')">ÖFFNEN · ◎ ${c.p}</button></div>`}).join(''),
  grid=CAT.slice().sort((a,b)=>a.s-b.s||['common','rare','epic','legendary'].indexOf(a.q)-['common','rare','epic','legendary'].indexOf(b.q)).map(c=>{const h=S.own.includes(c.id);return`<div class="wk-w${h?'':' lock'}" style="--rc:${RAR[c.q].c}">${wSVG(c,40)}<small>${h?c.n:'???'}</small></div>`}).join('');
  show(`<div class="wk-top"><h1>KISTEN & ARSENAL</h1><span class="wk-chip">◎ <b>${S.coins}</b></span></div><div class="wk-sub"><span>Sammlung ${own}/${tot}</span><div class="wk-bar"><i style="width:${Math.round(own/tot*100)}%"></i></div></div><small>Doppelte Waffen geben Coins zurück (Selten ${RAR.rare.ref} · Episch ${RAR.epic.ref} · Legendär ${RAR.legendary.ref}).</small>${note?`<div class="wk-note">${note}</div>`:''}<div class="wk-cases">${cases}</div><div class="wk-sec">SAMMLUNG</div><div class="wk-coll">${grid}</div><div class="wk-nav"><button class="wk-go" onclick="arsenal()">ARSENAL</button><button onclick="shop()">WAFFEN-SHOP</button><button onclick="menu(true)">ZURÜCK</button></div>`);U.className='wk'}
-async function openCase(k){if(CASEBUSY)return;const cs=CASES[k];if(!cs)return;if(S.coins<cs.p)return locker('Nicht genug Coins – dir fehlen '+(cs.p-S.coins)+'.');const previousCoins=S.coins,previousOwn=S.own.slice();S.coins-=cs.p;const tot=Object.values(cs.w).reduce((a,b)=>a+b,0);let r=Math.random()*tot,q='rare';for(const[kk,v]of Object.entries(cs.w)){if(r<v){q=kk;break}r-=v}const pool=CAT.filter(c=>c.q==q),got=pool[Math.floor(Math.random()*pool.length)],dup=S.own.includes(got.id);if(dup)S.coins+=RAR[got.q].ref;else S.own.push(got.id);CASEBUSY=true;
- try{await syncCoinsNow();save()}catch(e){S.coins=previousCoins;S.own=previousOwn;persistLocal();CASEBUSY=false;console.error('Kistenkauf konnte nicht gespeichert werden',e);return locker('Kauf fehlgeschlagen: Coins konnten nicht online gespeichert werden. '+(e.message||''))}
+async function openCase(k){
+ if(CASEBUSY)return;
+ const cs=CASES[k];if(!cs)return;
+ if(S.coins<cs.p)return locker('Nicht genug Coins – dir fehlen '+(cs.p-S.coins)+'.');
+ CASEBUSY=true;
+ let got,dup;
+ if(authClient&&accountUser){
+  try{
+   const uid=accountUser.id;
+   await syncCoinsNow();
+   clearTimeout(weaponSyncTimer);await weaponSyncQueue;
+   const{data,error}=await authClient.rpc('purchase_weapon_case',{case_type:k});
+   if(error)throw error;
+   const result=Array.isArray(data)?data[0]:data,serverCoins=Number(result&&result.coins);
+   got=CATM[result&&result.weapon_id];
+   if(!got||!Number.isFinite(serverCoins)||serverCoins<0||typeof result.duplicate!=='boolean')throw new Error('Supabase lieferte kein gültiges Kistenergebnis.');
+   dup=result.duplicate;
+   S.coins=Math.floor(serverCoins);
+   if(!S.own.includes(got.id))S.own.push(got.id);
+   coinSyncUid=uid;coinSyncedAmount=S.coins;
+   weaponSyncUid=uid;weaponSyncedIds=JSON.stringify([...S.own].sort());
+   persistLocal();
+  }catch(e){CASEBUSY=false;console.error('Kistenkauf konnte nicht in Supabase abgeschlossen werden',e);return locker('Kauf fehlgeschlagen: '+(e.message||'Supabase konnte den Kauf nicht speichern.'))}
+ }else{
+  const total=Object.values(cs.w).reduce((a,b)=>a+b,0);let roll=Math.random()*total,rarity='rare';
+  for(const[key,weight]of Object.entries(cs.w)){if(roll<weight){rarity=key;break}roll-=weight}
+  const pool=CAT.filter(c=>c.q===rarity);
+  got=pool[Math.floor(Math.random()*pool.length)];
+  dup=S.own.includes(got.id);
+  S.coins-=cs.p;
+  if(dup)S.coins+=RAR[got.q].ref;else S.own.push(got.id);
+  save();
+ }
  const N=44,WIN=36,spin=CAT.filter(c=>c.q!='common'),strip=[];for(let i=0;i<N;i++)strip.push(i==WIN?got:spin[Math.floor(Math.random()*spin.length)]);
  show(`<div class="wk-top"><h1>${cs.n}</h1><span class="wk-chip">◎ <b>${S.coins}</b></span></div><div class="wk-reel"><div class="wk-strip" id="reel">${strip.map(c=>`<div class="wk-it" style="--rc:${RAR[c.q].c}">${wSVG(c,52)}<small>${c.n}</small></div>`).join('')}</div><div class="wk-mark"></div></div><div id="reelInfo" class="wk-res"></div>`);U.className='wk';
  const el=document.getElementById('reel');requestAnimationFrame(()=>{if(!el.isConnected)return;const w=el.firstChild.getBoundingClientRect().width,vw=el.parentElement.getBoundingClientRect().width;el.style.transition='transform 5s cubic-bezier(.12,.6,.1,1)';el.style.transform='translateX('+(-(WIN*w+w*(.15+Math.random()*.7)-vw/2))+'px)'});
