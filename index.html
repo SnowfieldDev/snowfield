@@ -1904,7 +1904,7 @@ let searchTimer=0;
 const labelStatus=row=>row.permanent_ban?'PERMANENT GESPERRT':row.banned_until&&new Date(row.banned_until)>new Date()?'GESPERRT BIS '+new Date(row.banned_until).toLocaleString('de-DE'):'AKTIV';
 const statusColor=row=>row.permanent_ban?'#ff7b7b':row.banned_until&&new Date(row.banned_until)>new Date()?'#ffd36b':'#7ce6a0';
 const actionLabels={coins_set:'Coins gesetzt',coins_adjusted:'Coins angepasst',account_reset:'Account zurückgesetzt',warning:'Verwarnung',temporary_ban:'Temporäre Sperre',permanent_ban:'Permanente Sperre',unban:'Entsperrt'};
-let adminLiveChannel=null,adminLiveTimer=0;
+let adminLiveChannel=null,adminLiveTimer=0,adminLivePollTimer=0;
 const css=`<style>
 #ui .adp-wrap{width:min(100%,900px);margin:auto;display:flex;flex-direction:column;gap:10px;text-align:left}
 #ui .adp-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
@@ -1989,17 +1989,26 @@ function adminNotice(message){
 function startAdminLiveRealtime(){
  if(!authClient||!accountUser)return;
  if(adminLiveChannel)authClient.removeChannel(adminLiveChannel);
+ if(adminLivePollTimer)clearInterval(adminLivePollTimer);
  const uid=accountUser.id;
  adminLiveChannel=authClient.channel('snowfield-admin-live-'+uid)
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'admin_audit_log'},()=>{
    if(!isAdminUser||(!$('adminAccounts')&&!$('adminHistory')))return;
    clearTimeout(adminLiveTimer);
-   adminLiveTimer=setTimeout(()=>{if(accountUser&&accountUser.id===uid&&( $('adminAccounts')||$('adminHistory')))window.adminRefresh()},250);
+   adminLiveTimer=setTimeout(()=>{if(accountUser&&accountUser.id===uid)refreshAdminPanelSilently()},250);
   })
   .subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Admin-Live-Verbindung:',status)})
+ adminLivePollTimer=setInterval(()=>{if(accountUser&&accountUser.id===uid)refreshAdminPanelSilently()},10000);
+}
+async function refreshAdminPanelSilently(){
+ if(!isAdminUser||(!$('adminAccounts')&&!$('adminHistory')))return;
+ if(document.activeElement===$('adminSearch'))return;
+ const refreshed=await loadAccounts();
+ if(refreshed&&A.section==='history')await loadHistory();
 }
 window.stopAdminLiveRealtime=function(){
  clearTimeout(adminLiveTimer);adminLiveTimer=0;
+ clearInterval(adminLivePollTimer);adminLivePollTimer=0;
  if(adminLiveChannel&&authClient)authClient.removeChannel(adminLiveChannel);
  adminLiveChannel=null;
 };
