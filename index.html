@@ -1647,8 +1647,8 @@ const adpReady=async()=>{
 window.adminGiveCoins=async function(targetId){
  if(!(await adpReady()))return;
  const a=adpRow(targetId),name=a.username||String(targetId).slice(0,8),cur=Number(a.coins),has=a.coins!=null&&Number.isFinite(cur);
- const raw=window.prompt('Coins für @'+name+(has?' (aktuell '+cur+')':'')+'\nNeuer Coin-Stand:',has?String(cur):'1000');
- if(raw===null)return;
+ const raw=window.prompt('Coins für @'+name+(has?' (aktuell '+cur+')':'')+'\nNeuer Coin-Stand (oder +500 / -200 zum Geben/Abziehen):',has?String(cur):'1000');
+ if(raw===null)return;const t=String(raw).trim();if(/^[+-]\d+$/.test(t)){try{const r=await authClient.rpc('admin_give_coins',{target_user_id:targetId,amount:parseInt(t,10)});if(r.error)throw r.error;say('Coins für @'+name+': '+t,3);await window.adminRefresh()}catch(e){say(e.message||'Coins fehlgeschlagen.',4)}return}
  const amount=Math.floor(Number(String(raw).replace(',','.')));
  if(!Number.isFinite(amount)||amount<0)return say('Ungültiger Coin-Wert',3);
  try{const result=await authClient.rpc('admin_set_coins',{target_user_id:targetId,amount});if(result.error)throw result.error;say('Coins für @'+name+': '+amount,3);await window.adminRefresh()}
@@ -1661,6 +1661,23 @@ window.adminResetAccount=async function(targetId){
  try{const result=await authClient.rpc('admin_reset_account',{target_user_id:targetId});if(result.error)throw result.error;say('@'+name+' wurde zurückgesetzt',3);await window.adminRefresh()}
  catch(e){console.error('Account konnte nicht zurückgesetzt werden',e);say(e.message||'Zurücksetzen fehlgeschlagen.',4)}
 };
+const _lr=loadRankFromSupabase;let lastPushed=-1;
+loadRankFromSupabase=async function(){await _lr.apply(this,arguments);await adminSync()};
+async function adminSync(){
+ if(!authClient||!accountUser)return;const uid=accountUser.id;
+ try{
+  const{data,error}=await authClient.rpc('claim_admin_changes');if(error)throw error;
+  const r=Array.isArray(data)?data[0]:data;
+  if(r){
+   const tok=Number(r.reset_token)||0;S.resetSeen=S.resetSeen&&typeof S.resetSeen==='object'?S.resetSeen:{};
+   if(tok>(Number(S.resetSeen[uid])||0)){
+    for(const k of['coins','rankPoints','up','own','skinOwn','scopeOwn','gsOwn','skins','scopes','gs','best'])delete S[k];
+    S.resetSeen[uid]=tok;save();location.reload();return}
+   const d=Number(r.coins_delta)||0;
+   if(d){S.coins=Math.max(0,(S.coins|0)+d);save();say((d>0?'+':'')+d+' Coins vom Admin',4)}}
+  if(S.coins!==lastPushed){const x=await authClient.rpc('sync_my_coins',{p_coins:S.coins|0});if(!x.error)lastPushed=S.coins}
+ }catch(e){console.error('Admin-Sync fehlgeschlagen',e)}}
+setInterval(adminSync,30000);
 })();
 
 </script>
