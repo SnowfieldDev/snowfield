@@ -184,7 +184,7 @@ const RANKS=[{n:'Bronze',p:0},{n:'Silber',p:100},{n:'Gold',p:250},{n:'Platin',p:
 let rankSaveQueue=Promise.resolve(),rankLoadedUid='';
 function rankInfo(){const points=Math.max(0,Math.floor(Number(S.rankPoints)||0)),i=RANKS.reduce((best,r,j)=>points>=r.p?j:best,0),current=RANKS[i],next=RANKS[i+1];return{points,name:current.n,index:i,next:next&&next.n,nextPoints:next&&next.p,progress:next?Math.min(100,(points-current.p)/(next.p-current.p)*100):100}}
 function saveRankDelta(delta){if(!authClient||!accountUser)return;const uid=accountUser.id;rankSaveQueue=rankSaveQueue.then(async()=>{const{data,error}=await authClient.rpc('apply_rank_delta',{delta});if(error)throw error;const points=Number(data);if(Number.isFinite(points)){S.rankPoints=points;save()}}).catch(e=>{console.error('Rangpunkte konnten nicht in Supabase gespeichert werden',e);say('Rang konnte nicht online gespeichert werden',4)})}
-async function loadRankFromSupabase(){if(!authClient||!accountUser)return;const uid=accountUser.id;if(rankLoadedUid===uid)return;try{const{data,error}=await authClient.from('profiles').select('rank_points').eq('id',uid).maybeSingle();if(error)throw error;if(!data)throw new Error('Profil nicht gefunden');const cloud=Math.max(0,Math.floor(Number(data.rank_points)||0)),local=S.rankPoints;if(cloud===0&&local>0){const{error:updateError}=await authClient.from('profiles').update({rank_points:local}).eq('id',uid);if(updateError)throw updateError;S.rankPoints=local}else S.rankPoints=cloud;save();rankLoadedUid=uid;if(ws)hiSend()}catch(e){console.error('Rangpunkte konnten nicht aus Supabase geladen werden',e);say('Rang konnte nicht online geladen werden',4)}}
+async function loadRankFromSupabase(force=false){if(!authClient||!accountUser)return;const uid=accountUser.id;if(!force&&rankLoadedUid===uid)return;try{const{data,error}=await authClient.from('profiles').select('rank_points').eq('id',uid).maybeSingle();if(error)throw error;if(!data)throw new Error('Profil nicht gefunden');const cloud=Math.max(0,Math.floor(Number(data.rank_points)||0)),local=S.rankPoints;if(!force&&cloud===0&&local>0){const{error:updateError}=await authClient.from('profiles').update({rank_points:local}).eq('id',uid);if(updateError)throw updateError;S.rankPoints=local}else S.rankPoints=cloud;save();rankLoadedUid=uid;if(ws)hiSend()}catch(e){console.error('Rangpunkte konnten nicht aus Supabase geladen werden',e);say('Rang konnte nicht online geladen werden',4)}}
 function rankKill(){if(!isRank())return;S.rankPoints=Math.max(0,(S.rankPoints|0)+15);save();saveRankDelta(15);if(ws)hiSend();say('+15 RANGPUNKTE',1.5)}
 function rankDeath(){if(!isRank())return;S.rankPoints=Math.max(0,(S.rankPoints|0)-5);save();saveRankDelta(-5);if(ws)hiSend();say('-5 RANGPUNKTE',1.5)}
 let FL,CG=null,MAPK='inf',FLG=null,JT=[],JTt=0,HW=50,NMAP='inf';const WS={ruin:50,inf:50,kas:50,lz:50,mel:100,ham:50,erf:50,snow3:100,openlobby:1000};FL={};
@@ -905,7 +905,7 @@ function tick(dt){if(P.inv>0)P.inv-=dt;if(P.hurt>0)P.hurt-=dt;if(P.dead){if((P.d
 function onShot(m){const wi=m.w|0,w=W[wi];if(!w||!Array.isArray(m.a)||m.a.length>12||![m.x,m.z].every(Number.isFinite))return;fx(m.x,m.z,m.a.filter(Number.isFinite),wi,Math.hypot(P.x-m.x,P.z-m.z))}
 function onHit(m){if(+m.v!==myId||!netGame||P.dead||P.inv>0)return;{const q=peers[m.id];if(q&&isTeam()&&q.tm===(S.team|0))return;if(q&&SEP(P.x,PY(),P.z,q.x,q.y===undefined?hAt(q.x,q.z):q.y,q.z))return}const w=W[m.w|0];if(!w)return;const n=Math.max(1,Math.min(12,m.n|0)),dmg=(Number.isFinite(m.dm)?Math.max(1,Math.min(250,m.dm)):w.d)*n*(m.hd?HDM:1);P.hp-=dmg*(JUG>0?.3:1)*(NMODE=='o'?4:1);P.hurt=.35;snd(120,.15,.2,'sawtooth');if(P.hp<=0)die(m.id)}
 const PFX='snowfield-ps1-',RA='ABCDEFGHJKMNPQRSTUVWXYZ23456789',PCFG={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'}]}},esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const SB_URL='https://lcjblhhbxstwewytckyq.supabase.co',SB_ANON_KEY='sb_publishable_1HIigcUiZSFxWUlFr_v84A_Yc4fTG9N';let authClient=null,accountUser=null,isAdminUser=false,accountBlocked=false,accountGatePending=false,accountStateTimer=0,accountStateChannel=null,coinSyncTimer=0,coinSyncUid='',coinSyncedAmount=null,coinSyncQueue=Promise.resolve(),weaponSyncTimer=0,weaponSyncUid='',weaponSyncedIds='',socialChannel=null,socialReturn='menu',socialRefreshTimer=0,openLobbyPresenceTimer=0,openLobbyPresenceUserId='',openLobbyPresenceErrorAt=0;
+const SB_URL='https://lcjblhhbxstwewytckyq.supabase.co',SB_ANON_KEY='sb_publishable_1HIigcUiZSFxWUlFr_v84A_Yc4fTG9N';let authClient=null,accountUser=null,isAdminUser=false,accountBlocked=false,accountGatePending=false,accountStateTimer=0,accountStateChannel=null,accountStateRefreshTimer=0,coinSyncTimer=0,coinSyncUid='',coinSyncedAmount=null,coinSyncQueue=Promise.resolve(),weaponSyncTimer=0,weaponSyncUid='',weaponSyncedIds='',socialChannel=null,socialReturn='menu',socialRefreshTimer=0,openLobbyPresenceTimer=0,openLobbyPresenceUserId='',openLobbyPresenceErrorAt=0;
 let RC='';
 const tx=(l,o)=>{try{if(l.c&&l.c.open)l.c.send(o)}catch(e){}},relay=(o,ex)=>Object.values(links).forEach(x=>x!==ex&&x.ok&&tx(x,o));
 function send(o){if(!ws)return;if(isHost){if(['hi','p','s','d','h','x','dr','g','f'].includes(o.t))o.id=0;relay(o)}else if(hostDC&&hostDC.open){try{hostDC.send(o)}catch(e){}}}
@@ -1166,6 +1166,8 @@ async function refreshAccountState(){
   if(data.is_banned){
    accountBlocked=true;accountGatePending=false;stopSocialRealtime();leave();mode='pause';
    showAccountLock('KONTO GESPERRT','Dieses Konto ist gesperrt. Der Zugriff auf das Spiel ist deaktiviert.');
+   if(!accountStateTimer)accountStateTimer=setInterval(()=>{if(accountUser)refreshAccountState()},15000);
+   if(!accountStateChannel)startAccountStatusRealtime(uid);
    return false
   }
   let coins=Number(data.coins);
@@ -1198,8 +1200,9 @@ function updateAccountButton(){const b=$('accountButton');if(b)b.textContent=acc
 async function refreshAdminStatus(redraw=false){const uid=accountUser&&accountUser.id;if(!authClient||!uid||accountBlocked||accountGatePending){isAdminUser=false;return false}isAdminUser=false;try{const{data,error}=await authClient.rpc('is_admin');if(!accountUser||accountUser.id!==uid)return false;isAdminUser=!error&&data===true}catch(e){isAdminUser=false;console.error('Admin-Rechte konnten nicht geprüft werden',e)}if(redraw&&mode==='menu')menu(true);return isAdminUser}
 function initAccountSystem(){if(!accountConfigured())return;try{authClient=window.supabase.createClient(SB_URL,SB_ANON_KEY);authClient.auth.onAuthStateChange((_event,session)=>{accountUser=session&&session.user||null;isAdminUser=false;updateAccountButton();if(accountUser){accountGatePending=true;showAccountLock('KONTO WIRD GEPRÜFT','Bitte warten, der Kontostatus wird geprüft.');setTimeout(async()=>{if(await refreshAccountState()){const uid=accountUser.id;rankLoadedUid='';await loadRankFromSupabase();startSocialRealtime(uid);await refreshAdminStatus(true);weaponSyncUid=uid;loadWeaponState()}},0)}else{accountBlocked=false;accountGatePending=false;coinSyncUid='';coinSyncedAmount=null;weaponSyncUid='';weaponSyncedIds='';clearTimeout(coinSyncTimer);clearTimeout(weaponSyncTimer);if(accountStateTimer){clearInterval(accountStateTimer);accountStateTimer=0}clearAccountLock();rankLoadedUid='';stopSocialRealtime()}});authClient.auth.getSession().then(async({data,error})=>{if(error)throw error;accountUser=data.session&&data.session.user||null;isAdminUser=false;updateAccountButton();if(accountUser){accountGatePending=true;showAccountLock('KONTO WIRD GEPRÜFT','Bitte warten, der Kontostatus wird geprüft.');if(await refreshAccountState()){const uid=accountUser.id;loadRankFromSupabase();startSocialRealtime(uid);refreshAdminStatus(true);weaponSyncUid=uid;loadWeaponState()}}else{accountBlocked=false;accountGatePending=false;clearAccountLock()}}).catch(e=>{console.error('Gespeicherte Anmeldung konnte nicht geladen werden',e);accountBlocked=true;accountGatePending=false;showAccountLock('KONTOSTATUS NICHT VERFÜGBAR','Der Kontostatus kann gerade nicht geprüft werden. Bitte lade die Seite erneut.')})}catch(e){console.error('Supabase konnte nicht initialisiert werden',e)}}
 function startLegacySocialRealtime(uid){if(!authClient)return;stopSocialRealtime();socialChannel=authClient.channel('snowfield-social-'+uid).on('postgres_changes',{event:'*',schema:'public',table:'friend_requests',filter:'recipient_id=eq.'+uid},()=>socialChanged('Neue Freundschaftsanfrage')).on('postgres_changes',{event:'*',schema:'public',table:'friend_requests',filter:'sender_id=eq.'+uid},()=>socialChanged('Freundschaftsanfrage aktualisiert')).on('postgres_changes',{event:'INSERT',schema:'public',table:'lobby_invites',filter:'recipient_id=eq.'+uid},()=>socialChanged('Neue Lobby-Einladung')).on('postgres_changes',{event:'UPDATE',schema:'public',table:'lobby_invites',filter:'sender_id=eq.'+uid},()=>socialChanged('Lobby-Einladung aktualisiert')).on('postgres_changes',{event:'*',schema:'public',table:'weapon_trades',filter:'recipient_id=eq.'+uid},()=>{if($('tradeLists'))tradeScreen();else if(mode!=='play')say('Neues Waffen-Trade-Angebot',4)}).on('postgres_changes',{event:'*',schema:'public',table:'weapon_trades',filter:'sender_id=eq.'+uid},()=>{if($('tradeLists'))tradeScreen()}).on('postgres_changes',{event:'*',schema:'public',table:'open_lobby_presence'},()=>{if($('friendsPage'))socialChanged('')}).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Freunde-Echtzeitverbindung:',status)})}
-function startAccountStatusRealtime(uid){if(!authClient)return;accountStateChannel=authClient.channel('snowfield-account-state-'+uid).on('postgres_changes',{event:'UPDATE',schema:'public',table:'profiles',filter:'id=eq.'+uid},()=>refreshAccountState()).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Konto-Echtzeitverbindung:',status)})}
-function stopAccountStatusRealtime(){if(accountStateChannel&&authClient)authClient.removeChannel(accountStateChannel);accountStateChannel=null}
+function accountStateChanged(uid){clearTimeout(accountStateRefreshTimer);accountStateRefreshTimer=setTimeout(async()=>{if(!accountUser||accountUser.id!==uid)return;const updated=await refreshAccountState();if(!updated)return;rankLoadedUid='';await loadRankFromSupabase(true);if(mode==='menu'&&U.className==='main-menu')menu(true);else if(U.className==='wk'){const heading=(U.querySelector('h1')||{}).textContent;if(heading==='KISTEN & ARSENAL')locker();else if(heading==='ARSENAL')arsenal();else if(heading==='WAFFEN-SHOP'||heading==='WAFFENBAUER'||U.querySelector('.cm-top'))shop()}},120)}
+function startAccountStatusRealtime(uid){if(!authClient)return;if(accountStateChannel)authClient.removeChannel(accountStateChannel);accountStateChannel=authClient.channel('snowfield-account-state-'+uid).on('postgres_changes',{event:'UPDATE',schema:'public',table:'profiles',filter:'id=eq.'+uid},()=>accountStateChanged(uid)).on('postgres_changes',{event:'*',schema:'public',table:'user_moderation_state',filter:'user_id=eq.'+uid},()=>accountStateChanged(uid)).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Konto-Echtzeitverbindung:',status)})}
+function stopAccountStatusRealtime(){if(accountStateChannel&&authClient)authClient.removeChannel(accountStateChannel);accountStateChannel=null;clearTimeout(accountStateRefreshTimer)}
 function stopSocialRealtime(){if(socialChannel&&authClient)authClient.removeChannel(socialChannel);socialChannel=null;if(tradeRoomChannel&&authClient)authClient.removeChannel(tradeRoomChannel);tradeRoomChannel=null}
 function socialChanged(message){if($('friendsPage')){clearTimeout(socialRefreshTimer);socialRefreshTimer=setTimeout(()=>renderFriends(socialReturn),250)}else if(message&&mode!=='play')say(message+' – öffne Freunde',4)}
 async function refreshOpenLobbyPresence(){if(!authClient||!accountUser||!isHost||!netGame||MAPK!=='openlobby'||!RC)return;try{const{error}=await authClient.from('open_lobby_presence').upsert({user_id:accountUser.id,lobby_code:RC,expires_at:new Date(Date.now()+45000).toISOString()},{onConflict:'user_id'});if(error)throw error;openLobbyPresenceErrorAt=0}catch(e){console.error('Open-Lobby-Präsenz konnte nicht aktualisiert werden',e);if(Date.now()-openLobbyPresenceErrorAt>60000){openLobbyPresenceErrorAt=Date.now();say('Freundesbeitritt nicht verfügbar. Bitte die neue Supabase-Migration ausführen.',6)}}}
@@ -1211,7 +1214,7 @@ function accountScreen(register=false,error='',username=''){if(!accountConfigure
  const title=register?'KONTO ERSTELLEN':'ANMELDEN';show(`<h1>${title}</h1><small>Benutzername: 3–12 Zeichen, Buchstaben, Zahlen oder _</small>${error?`<small style="color:#ff7777">${esc(error)}</small>`:''}<input id="authUsername" maxlength="12" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Benutzername" value="${esc(username)}"><input id="authPassword" type="password" maxlength="128" autocomplete="${register?'new-password':'current-password'}" placeholder="Passwort (mind. 8 Zeichen)"><button onclick="submitAccount(${register?1:0})">${register?'REGISTRIEREN':'ANMELDEN'}</button><small>${register?'Schon ein Konto?':'Noch kein Konto?'} <a href="#" style="color:var(--g)" onclick="event.preventDefault();accountScreen(${register?0:1},'',($('authUsername')||{}).value||'')">${register?'Anmelden':'Registrieren'}</a></small><small>Nur Benutzername und Passwort – ohne E-Mail ist kein Zurücksetzen des Passworts möglich.</small><button onclick="backSocial()">ZURÜCK</button>`);setTimeout(()=>{const e=$('authUsername');if(e)e.focus()},20)}
 function backSocial(){if(socialReturn==='lobby'&&ws)lobby();else if(socialReturn==='openlobby'){OPEN_STATE.phoneOpen=false;if(MAPK=='openlobby'&&mode=='pause')go();else menu(true)}else if(socialReturn==='pause')menu(false);else menu(true)}
 async function submitAccount(register){if(!authClient)return accountScreen(register,'Supabase ist noch nicht eingerichtet.');const username=(($('authUsername')||{}).value||'').trim(),password=(($('authPassword')||{}).value||'');if(!/^[A-Za-z0-9_]{3,12}$/.test(username))return accountScreen(register,'Benutzername muss 3–12 Zeichen lang sein und darf nur Buchstaben, Zahlen und _ enthalten.',username);if(password.length<8||password.length>128)return accountScreen(register,'Das Passwort muss 8–128 Zeichen lang sein.',username);const normalized=username.toLowerCase(),email='u-'+normalized+'@accounts.snowfield.invalid';try{let data;if(register){const result=await authClient.functions.invoke('account-auth',{body:{action:'register',username,password}});if(result.error){let message=result.error.message;try{const body=await result.error.context.json();message=body.error||message}catch(e){}throw new Error(message)}data=result.data;if(!data||!data.access_token||!data.refresh_token)throw new Error('Registrierung lieferte keine Anmeldedaten.')}else{const result=await authClient.auth.signInWithPassword({email,password});if(result.error)throw new Error('Benutzername oder Passwort ist falsch.');data=result.data.session;if(!data)throw new Error('Der Anmeldeserver hat keine Sitzung geliefert.')}const {data:sessionData,error}=await authClient.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});if(error)throw error;accountUser=sessionData.session.user;isAdminUser=false;rankLoadedUid='';S.name=username;save();updateAccountButton();await loadRankFromSupabase();await refreshAdminStatus(false);if(socialReturn==='lobby'&&ws)lobby();else renderFriends(socialReturn)}catch(e){console.error('Kontoanmeldung fehlgeschlagen',e);accountScreen(register,e.message||'Anmeldung fehlgeschlagen.',username)}}
-async function logoutAccount(){if(!authClient)return;stopOpenLobbyPresence();const {error}=await authClient.auth.signOut();if(error){console.error('Abmeldung fehlgeschlagen',error);return accountScreen(false,'Abmeldung fehlgeschlagen.')}accountUser=null;isAdminUser=false;stopSocialRealtime();updateAccountButton();accountScreen(false)}
+async function logoutAccount(){if(!authClient)return;stopOpenLobbyPresence();const {error}=await authClient.auth.signOut();if(error){console.error('Abmeldung fehlgeschlagen',error);return accountScreen(false,'Abmeldung fehlgeschlagen.')}accountUser=null;isAdminUser=false;stopAccountStatusRealtime();if(window.stopAdminLiveRealtime)window.stopAdminLiveRealtime();stopSocialRealtime();updateAccountButton();accountScreen(false)}
 async function adminPanel(){if(!authClient||!accountUser)return menu(true);await refreshAdminStatus(false);if(!isAdminUser)return menu(true);await adminDashboard()}
 async function renderFriends(origin=socialReturn,notice=''){
  socialReturn=origin;
@@ -1776,7 +1779,7 @@ SPM.arena=[[0,30],[0,-30],[30,0],[-30,0],[30,14],[30,-14],[-30,14],[-30,-14],[14
 SPM.hafen=[[-40,-20],[40,-20],[-40,0],[40,0],[-40,20],[40,20],[0,-20],[0,0],[0,20],[-12,0],[12,0]];
 SPM.maze=[[-40,-40],[40,-40],[-40,40],[40,40],[0,-40],[0,40],[-40,0],[40,0],[-20,-30],[20,30],[-30,20],[30,-20]];
 ONL.push('arena','hafen','maze');
-initAccountSystem();if(authClient)authClient.auth.onAuthStateChange((_event,session)=>{if(!session)stopAccountStatusRealtime()});BIND();buildAll();TX.ruin=tex('#ffffff','#cfcbc4',90,25);applyAll();reset();menu(true);loop();
+initAccountSystem();if(authClient)authClient.auth.onAuthStateChange((_event,session)=>{if(!session){stopAccountStatusRealtime();if(window.stopAdminLiveRealtime)window.stopAdminLiveRealtime()}});BIND();buildAll();TX.ruin=tex('#ffffff','#cfcbc4',90,25);applyAll();reset();menu(true);loop();
 </script>
 <script>
 /* ==== ADMIN-PANEL (Übersicht, Filter, Suche, Sortierung, Account-Details, Coins, Reset) ==== */
@@ -1831,7 +1834,7 @@ function adminRender(){
  });
  rows.sort((a,b)=>ADM.sort==='rp'?((b.rank_points|0)-(a.rank_points|0)):ADM.sort==='warn'?((b.warning_count|0)-(a.warning_count|0)):ADM.sort==='status'?((order[adpStatus(a)]-order[adpStatus(b)])||String(a.username||'').localeCompare(String(b.username||''),'de')):String(a.username||'').localeCompare(String(b.username||''),'de'));
  box.innerHTML=rows.length?rows.map(a=>{const s=adpStatus(a),col=s==='permanent'?'#ff7b7b':s==='banned'?'#ffd36b':'#7ce6a0';
-  return `<div class="adp-row"><div class="adp-main"><strong>${esc(a.username||'-')}</strong><small style="color:${col}">${esc(adpLabel(a))}</small><div class="adp-meta"><span>RP ${a.rank_points|0}</span><span>WARNUNGEN ${a.warning_count|0}</span>${a.coins!=null&&Number.isFinite(Number(a.coins))?'<span>COINS '+Number(a.coins)+'</span>':''}<span>${s==='active'?'AKTIV':s==='banned'?'GESPERRT':'PERMANENT'}</span></div><small class="adp-id">${esc(String(a.id||''))}</small></div><div class="adp-actions"><button onclick="adminGiveCoins('${a.id}')">COINS</button><button onclick="adminResetAccount('${a.id}')">RESET</button><button onclick="adminModerate('${a.id}','warn')">WARNUNG</button><button onclick="adminModerate('${a.id}','ban1')">1 TAG</button><button onclick="adminModerate('${a.id}','banpermanent')">PERMANENT</button><button onclick="adminModerate('${a.id}','unban')">ENTSPERREN</button></div></div>`}).join(''):'<div class="adp-empty"><small>Keine Accounts in dieser Ansicht.</small></div>';
+  return `<div class="adp-row"><div class="adp-main"><strong>${esc(a.username||'-')}</strong><small style="color:${col}">${esc(adpLabel(a))}</small><div class="adp-meta"><span>RP ${a.rank_points|0}</span><span>WARNUNGEN ${a.warning_count|0}</span>${a.coins!=null&&Number.isFinite(Number(a.coins))?'<span>COINS '+Number(a.coins)+'</span>':''}<span>${s==='active'?'AKTIV':s==='banned'?'GESPERRT':'PERMANENT'}</span></div><small class="adp-id">${esc(String(a.id||''))}</small></div><div class="adp-actions"><button onclick="adminCoins('${a.id}','set')">COINS</button><button onclick="adminResetAccount('${a.id}')">RESET</button><button onclick="adminModerate('${a.id}','warn')">WARNUNG</button><button onclick="adminModerate('${a.id}','ban1')">1 TAG</button><button onclick="adminModerate('${a.id}','banpermanent')">PERMANENT</button><button onclick="adminModerate('${a.id}','unban')">ENTSPERREN</button></div></div>`}).join(''):'<div class="adp-empty"><small>Keine Accounts in dieser Ansicht.</small></div>';
 }
 window.adminDashboard=async function(){
  if(!authClient||!accountUser)return menu(true);
@@ -1896,11 +1899,12 @@ window.adminResetAccount=async function(targetId){
 <script>
 /* Admin dashboard refresh */
 (()=>{
-const A={rows:[],stats:{},total:0,page:0,size:20,status:'all',sort:'name',search:'',section:'accounts',request:0};
+const A={rows:[],stats:{},total:0,page:0,size:20,status:'all',sort:'name',search:'',section:'accounts',request:0,notice:''};
 let searchTimer=0;
 const labelStatus=row=>row.permanent_ban?'PERMANENT GESPERRT':row.banned_until&&new Date(row.banned_until)>new Date()?'GESPERRT BIS '+new Date(row.banned_until).toLocaleString('de-DE'):'AKTIV';
 const statusColor=row=>row.permanent_ban?'#ff7b7b':row.banned_until&&new Date(row.banned_until)>new Date()?'#ffd36b':'#7ce6a0';
 const actionLabels={coins_set:'Coins gesetzt',coins_adjusted:'Coins angepasst',account_reset:'Account zurückgesetzt',warning:'Verwarnung',temporary_ban:'Temporäre Sperre',permanent_ban:'Permanente Sperre',unban:'Entsperrt'};
+let adminLiveChannel=null,adminLiveTimer=0;
 const css=`<style>
 #ui .adp-wrap{width:min(100%,900px);margin:auto;display:flex;flex-direction:column;gap:10px;text-align:left}
 #ui .adp-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
@@ -1932,7 +1936,7 @@ const css=`<style>
 function shell(){
  const stat=(title,value,color)=>`<div class="adp-stat"><small>${title}</small><b style="color:${color}">${Number(value)||0}</b></div>`;
  const tab=(id,text)=>`<button class="${A.section===id?'on':''}" onclick="adminSetSection('${id}')">${text}</button>`;
- show(`${css}<h1>ADMIN-ZENTRALE</h1><small>Angemeldet als @${esc(accountUsername())} · Daten geschützt durch Supabase-Rollenprüfung</small><div class="adp-wrap"><div class="adp-stats">${stat('ACCOUNTS',A.stats.total,'#e6f5ff')}${stat('AKTIV',A.stats.active,'#7ce6a0')}${stat('GESPERRT',A.stats.banned,'#ffd36b')}${stat('PERMANENT',A.stats.permanent,'#ff7b7b')}${stat('VERWARNT',A.stats.warned,'#ffd36b')}</div><div class="adp-tabs">${tab('accounts','ACCOUNTS')}${tab('history','AKTIONSVERLAUF')}</div>${A.section==='accounts'?`<div class="adp-tools"><input id="adminSearch" placeholder="Name oder Account-ID suchen …" value="${esc(A.search)}" oninput="adminFilter(this.value)"><select id="adminSort" onchange="adminSetSort(this.value)"><option value="name">Name A–Z</option><option value="rp">Rangpunkte</option><option value="warn">Verwarnungen</option><option value="coins">Coins</option><option value="newest">Neueste Accounts</option></select></div><div class="adp-tabs">${[['all','ALLE'],['active','AKTIV'],['banned','GESPERRT'],['permanent','PERMANENT'],['warned','VERWARNT']].map(([id,text])=>`<button class="${A.status===id?'on':''}" onclick="adminSetView('${id}')">${text}</button>`).join('')}</div><div id="adminAccounts" class="adp-list"><div class="adp-empty">Accounts werden geladen …</div></div><div class="adp-pager"><button onclick="adminSetPage(-1)" ${A.page<=0?'disabled':''}>ZURÜCK</button><small id="adminPageInfo"></small><button onclick="adminSetPage(1)" ${((A.page+1)*A.size)>=A.total?'disabled':''}>WEITER</button></div>`:`<div id="adminHistory" class="adp-history"><div class="adp-empty">Verlauf wird geladen …</div></div>`}<div class="adp-foot"><button onclick="adminRefresh()">AKTUALISIEREN</button><button onclick="logoutAccount()">ABMELDEN</button><button onclick="menu(true)">ZURÜCK</button></div></div>`);
+ show(`${css}<h1>ADMIN-ZENTRALE</h1><small>Angemeldet als @${esc(accountUsername())} · Daten geschützt durch Supabase-Rollenprüfung</small><div class="adp-wrap"><div id="adminNotice" class="wk-note" style="display:${A.notice?'block':'none'}">${esc(A.notice)}</div><div class="adp-stats">${stat('ACCOUNTS',A.stats.total,'#e6f5ff')}${stat('AKTIV',A.stats.active,'#7ce6a0')}${stat('GESPERRT',A.stats.banned,'#ffd36b')}${stat('PERMANENT',A.stats.permanent,'#ff7b7b')}${stat('VERWARNT',A.stats.warned,'#ffd36b')}</div><div class="adp-tabs">${tab('accounts','ACCOUNTS')}${tab('history','AKTIONSVERLAUF')}</div>${A.section==='accounts'?`<div class="adp-tools"><input id="adminSearch" placeholder="Name oder Account-ID suchen …" value="${esc(A.search)}" oninput="adminFilter(this.value)"><select id="adminSort" onchange="adminSetSort(this.value)"><option value="name">Name A–Z</option><option value="rp">Rangpunkte</option><option value="warn">Verwarnungen</option><option value="coins">Coins</option><option value="newest">Neueste Accounts</option></select></div><div class="adp-tabs">${[['all','ALLE'],['active','AKTIV'],['banned','GESPERRT'],['permanent','PERMANENT'],['warned','VERWARNT']].map(([id,text])=>`<button class="${A.status===id?'on':''}" onclick="adminSetView('${id}')">${text}</button>`).join('')}</div><div id="adminAccounts" class="adp-list"><div class="adp-empty">Accounts werden geladen …</div></div><div class="adp-pager"><button onclick="adminSetPage(-1)" ${A.page<=0?'disabled':''}>ZURÜCK</button><small id="adminPageInfo"></small><button onclick="adminSetPage(1)" ${((A.page+1)*A.size)>=A.total?'disabled':''}>WEITER</button></div>`:`<div id="adminHistory" class="adp-history"><div class="adp-empty">Verlauf wird geladen …</div></div>`}<div class="adp-foot"><button onclick="adminRefresh()">AKTUALISIEREN</button><button onclick="logoutAccount()">ABMELDEN</button><button onclick="menu(true)">ZURÜCK</button></div></div>`);
  U.className='wk';
  if(A.section==='accounts'){const sort=$('adminSort');if(sort)sort.value=A.sort;renderAccounts()}
 }
@@ -1972,9 +1976,32 @@ async function loadHistory(){
 window.adminDashboard=async function(){
  if(!authClient||!accountUser)return menu(true);
  await refreshAdminStatus(false);
- if(!isAdminUser)return menu(true);
- A.page=0;A.status='all';A.sort='name';A.search='';A.section='accounts';
+ if(!isAdminUser){window.stopAdminLiveRealtime();return menu(true)}
+ startAdminLiveRealtime();
+ A.page=0;A.status='all';A.sort='name';A.search='';A.section='accounts';A.notice='';
  await loadAccounts();
+};
+function adminNotice(message){
+ A.notice=String(message||'');
+ const el=$('adminNotice');
+ if(el){el.textContent=A.notice;el.style.display=A.notice?'block':'none'}
+}
+function startAdminLiveRealtime(){
+ if(!authClient||!accountUser)return;
+ if(adminLiveChannel)authClient.removeChannel(adminLiveChannel);
+ const uid=accountUser.id;
+ adminLiveChannel=authClient.channel('snowfield-admin-live-'+uid)
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'admin_audit_log'},()=>{
+   if(!isAdminUser||(!$('adminAccounts')&&!$('adminHistory')))return;
+   clearTimeout(adminLiveTimer);
+   adminLiveTimer=setTimeout(()=>{if(accountUser&&accountUser.id===uid&&( $('adminAccounts')||$('adminHistory')))window.adminRefresh()},250);
+  })
+  .subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Admin-Live-Verbindung:',status)})
+}
+window.stopAdminLiveRealtime=function(){
+ clearTimeout(adminLiveTimer);adminLiveTimer=0;
+ if(adminLiveChannel&&authClient)authClient.removeChannel(adminLiveChannel);
+ adminLiveChannel=null;
 };
 window.adminRefresh=async function(){
  if(!(await adminReady()))return;
@@ -2005,10 +2032,18 @@ window.adminSetPage=function(change){
  A.page=next;shell();loadAccounts();
 };
 async function adminReady(){
- if(!authClient||!accountUser){menu(true);return false}
- await refreshAdminStatus(false);
- if(!isAdminUser){menu(true);return false}
- return true;
+ const showAdminError=message=>{show(`<h1>ADMIN-ZENTRALE</h1><div class="wk-note">${esc(message)}</div><button onclick="adminDashboard()">ERNEUT VERSUCHEN</button><button onclick="menu(true)">ZURÜCK</button>`);U.className='wk'};
+ if(!authClient||!accountUser){showAdminError('Deine Sitzung ist abgelaufen. Melde dich erneut an.');return false}
+ if(accountBlocked||accountGatePending){showAdminError('Der Kontostatus wird noch geprüft oder ist gesperrt. Bitte versuche es erneut.');return false}
+ const uid=accountUser.id;
+ try{
+  const{data,error}=await authClient.rpc('is_admin');
+  if(error)throw error;
+  if(!accountUser||accountUser.id!==uid)return false;
+  isAdminUser=data===true;
+  if(!isAdminUser){showAdminError('Supabase hat diese Aktion abgelehnt: Deinem Konto fehlen Admin-Rechte.');return false}
+  return true;
+ }catch(error){console.error('Admin-Aktion konnte nicht autorisiert werden',error);showAdminError(error.message||'Admin-Rechte konnten nicht geprüft werden.');return false}
 }
 window.adminModerate=async function(targetId,action){
  if(!(await adminReady()))return;
@@ -2024,8 +2059,8 @@ window.adminModerate=async function(targetId,action){
   else if(action==='unban')result=await authClient.rpc('admin_unban_user',{target_user_id:targetId,reason:reason.trim()});
   else return;
   if(result.error)throw result.error;
-  say('Moderationsaktion gespeichert.',3);await adminRefresh();
- }catch(error){console.error('Moderationsaktion fehlgeschlagen',error);say(error.message||'Moderationsaktion fehlgeschlagen.',4)}
+  adminNotice('Moderationsaktion gespeichert.');await adminRefresh();
+ }catch(error){console.error('Moderationsaktion fehlgeschlagen',error);adminNotice(error.message||'Moderationsaktion fehlgeschlagen.')}
 };
 window.adminCoins=async function(targetId,mode){
  if(!(await adminReady()))return;
@@ -2040,8 +2075,8 @@ window.adminCoins=async function(targetId,mode){
   const args=mode==='set'?{target_user_id:targetId,amount:value}:{target_user_id:targetId,delta:value};
   const{data,error}=await authClient.rpc(method,args);if(error)throw error;
   if(String(targetId)===accountUser.id){coinSyncUid=accountUser.id;coinSyncedAmount=Number(data);S.coins=Number(data);persistLocal()}
-  say(`Coin-Kontostand für @${name}: ${Number(data)}`,3);await adminRefresh();
- }catch(error){console.error('Admin-Coinaktion fehlgeschlagen',error);say(error.message||'Coins konnten nicht geändert werden.',4)}
+  adminNotice(`Coin-Kontostand für @${name}: ${Number(data)} gespeichert.`);await adminRefresh();
+ }catch(error){console.error('Admin-Coinaktion fehlgeschlagen',error);adminNotice(error.message||'Coins konnten nicht geändert werden.')}
 };
 window.adminResetAccount=async function(targetId){
  if(!(await adminReady()))return;
@@ -2050,8 +2085,8 @@ window.adminResetAccount=async function(targetId){
  try{
   const{error}=await authClient.rpc('admin_reset_account',{target_user_id:targetId});if(error)throw error;
   if(String(targetId)===accountUser.id){coinSyncUid=accountUser.id;coinSyncedAmount=0;S.coins=0;S.rankPoints=0;persistLocal()}
-  say(`@${name}: Rangpunkte und Coins zurückgesetzt.`,3);await adminRefresh();
- }catch(error){console.error('Account-Reset fehlgeschlagen',error);say(error.message||'Account konnte nicht zurückgesetzt werden.',4)}
+  adminNotice(`@${name}: Rangpunkte und Coins zurückgesetzt.`);await adminRefresh();
+ }catch(error){console.error('Account-Reset fehlgeschlagen',error);adminNotice(error.message||'Account konnte nicht zurückgesetzt werden.')}
 };
 })();
 </script>
