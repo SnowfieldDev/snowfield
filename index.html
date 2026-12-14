@@ -946,7 +946,7 @@ function tick(dt){if(P.inv>0)P.inv-=dt;if(P.hurt>0)P.hurt-=dt;if(P.dead){if((P.d
 function onShot(m){const wi=m.w|0,w=W[wi];if(!w||!Array.isArray(m.a)||m.a.length>12||![m.x,m.z].every(Number.isFinite))return;fx(m.x,m.z,m.a.filter(Number.isFinite),wi,Math.hypot(P.x-m.x,P.z-m.z))}
 function onHit(m){if(+m.v!==myId||!netGame||P.dead||P.inv>0)return;{const q=peers[m.id];if(q&&isTeam()&&q.tm===(S.team|0))return;if(q&&SEP(P.x,PY(),P.z,q.x,q.y===undefined?hAt(q.x,q.z):q.y,q.z))return}const w=W[m.w|0];if(!w)return;const n=Math.max(1,Math.min(12,m.n|0)),dmg=(Number.isFinite(m.dm)?Math.max(1,Math.min(250,m.dm)):w.d)*n*(m.hd?HDM:1);P.hp-=dmg*(JUG>0?.3:1)*(NMODE=='o'?4:1);P.hurt=.35;snd(120,.15,.2,'sawtooth');if(P.hp<=0)die(m.id)}
 const PFX='snowfield-ps1-',RA='ABCDEFGHJKMNPQRSTUVWXYZ23456789',PCFG={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'}]}},esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const SB_URL='https://lcjblhhbxstwewytckyq.supabase.co',SB_ANON_KEY='sb_publishable_1HIigcUiZSFxWUlFr_v84A_Yc4fTG9N';let authClient=null,accountUser=null,isAdminUser=false,accountBlocked=false,accountGatePending=false,accountStateTimer=0,accountStateChannel=null,accountStateRefreshTimer=0,playerPresenceTimer=0,playerPresenceUid='',coinSyncTimer=0,coinSyncUid='',coinSyncedAmount=null,coinSyncQueue=Promise.resolve(),weaponSyncTimer=0,weaponSyncUid='',weaponSyncedIds='',socialChannel=null,socialReturn='menu',socialRefreshTimer=0,openLobbyPresenceTimer=0,openLobbyPresenceUserId='',openLobbyPresenceErrorAt=0;
+const SB_URL='https://lcjblhhbxstwewytckyq.supabase.co',SB_ANON_KEY='sb_publishable_1HIigcUiZSFxWUlFr_v84A_Yc4fTG9N';let authClient=null,accountUser=null,isAdminUser=false,accountBlocked=false,accountGatePending=false,accountStateTimer=0,accountStateChannel=null,accountStateRefreshTimer=0,playerPresenceTimer=0,playerPresenceUid='',coinSyncTimer=0,coinSyncUid='',coinSyncedAmount=null,coinResetVersion=null,coinSyncQueue=Promise.resolve(),weaponSyncTimer=0,weaponSyncUid='',weaponSyncedIds='',inventoryResetVersion=null,socialChannel=null,socialReturn='menu',socialRefreshTimer=0,openLobbyPresenceTimer=0,openLobbyPresenceUserId='',openLobbyPresenceErrorAt=0;
 let RC='';
 const tx=(l,o)=>{try{if(l.c&&l.c.open)l.c.send(o)}catch(e){}},relay=(o,ex)=>Object.values(links).forEach(x=>x!==ex&&x.ok&&tx(x,o));
 function send(o){if(!ws)return;if(isHost){if(['hi','p','s','d','h','x','dr','g','f'].includes(o.t))o.id=0;relay(o)}else if(hostDC&&hostDC.open){try{hostDC.send(o)}catch(e){}}}
@@ -1193,8 +1193,9 @@ function menu(first){
 const accountConfigured=()=>!!(window.supabase&&/^https:\/\/[^/]+\.supabase\.co$/.test(SB_URL)&&!SB_URL.includes('YOUR_')&&SB_ANON_KEY.length>30&&!SB_ANON_KEY.includes('YOUR_'));
 function showAccountLock(title,message){let el=$('accountLock');if(!el){el=document.createElement('div');el.id='accountLock';el.style.cssText='position:fixed;inset:0;z-index:999999;display:flex;align-items:center;justify-content:center;padding:20px;background:#02050af2;color:#d7efff;text-align:center;font:16px/1.5 \"Courier New\",monospace';document.body.appendChild(el)}el.innerHTML=`<div style=\"max-width:560px;padding:28px;border:1px solid #55b7ff88;background:#07131e\"><h1>${esc(title)}</h1><p>${esc(message)}</p></div>`;el.style.display='flex'}
 function clearAccountLock(){const el=$('accountLock');if(el)el.style.display='none'}
-function queueCoinSync(){if(!authClient||!accountUser||accountBlocked||accountGatePending||coinSyncUid!==accountUser.id)return;const amount=Math.max(0,Math.floor(Number(S.coins)||0));if(amount===coinSyncedAmount)return;clearTimeout(coinSyncTimer);const uid=accountUser.id;coinSyncTimer=setTimeout(()=>{coinSyncQueue=coinSyncQueue.then(async()=>{if(!authClient||!accountUser||accountUser.id!==uid||coinSyncUid!==uid||accountBlocked)return;const target=Math.max(0,Math.floor(Number(S.coins)||0));if(target===coinSyncedAmount)return;const{data,error}=await authClient.rpc('set_my_coins',{amount:target});if(error)throw error;const synced=Number(data);if(!Number.isFinite(synced))throw new Error('Supabase lieferte keinen gültigen Coin-Stand.');coinSyncedAmount=synced;if(accountUser&&accountUser.id===uid&&S.coins===target)S.coins=synced;persistLocal();queueCoinSync()}).catch(e=>{console.error('Coins konnten nicht mit Supabase synchronisiert werden',e);if(Date.now()-(queueCoinSync.lastErrorAt||0)>30000){queueCoinSync.lastErrorAt=Date.now();say('Coins konnten nicht online gespeichert werden',4)}setTimeout(queueCoinSync,5000)})},500)}
-async function syncCoinsNow(){if(!authClient||!accountUser)return;const uid=accountUser.id;clearTimeout(coinSyncTimer);await coinSyncQueue;if(!authClient||!accountUser||accountUser.id!==uid)throw new Error('Anmeldesitzung wurde während des Kaufs beendet.');const amount=Math.max(0,Math.floor(Number(S.coins)||0)),{data,error}=await authClient.rpc('set_my_coins',{amount});if(error)throw error;const synced=Number(data);if(!Number.isFinite(synced))throw new Error('Supabase lieferte keinen gültigen Coin-Stand.');if(!accountUser||accountUser.id!==uid)throw new Error('Anmeldesitzung wurde während des Kaufs beendet.');coinSyncUid=uid;coinSyncedAmount=synced;if(S.coins===amount)S.coins=synced;persistLocal()}
+function isAdminResetConflict(error){return!!(error&&typeof error.message==='string'&&error.message.includes('admin reset changed'))}
+function queueCoinSync(){if(!authClient||!accountUser||accountBlocked||accountGatePending||coinSyncUid!==accountUser.id)return;const amount=Math.max(0,Math.floor(Number(S.coins)||0));if(amount===coinSyncedAmount)return;clearTimeout(coinSyncTimer);const uid=accountUser.id;coinSyncTimer=setTimeout(()=>{coinSyncQueue=coinSyncQueue.then(async()=>{if(!authClient||!accountUser||accountUser.id!==uid||coinSyncUid!==uid||accountBlocked)return;const target=Math.max(0,Math.floor(Number(S.coins)||0));if(target===coinSyncedAmount)return;const{data,error}=await authClient.rpc('set_my_coins_guarded',{amount:target,expected_reset_version:coinResetVersion});if(error)throw error;const synced=Number(data);if(!Number.isFinite(synced))throw new Error('Supabase lieferte keinen gültigen Coin-Stand.');coinSyncedAmount=synced;if(accountUser&&accountUser.id===uid&&S.coins===target)S.coins=synced;persistLocal();queueCoinSync()}).catch(async e=>{if(isAdminResetConflict(e)){clearTimeout(coinSyncTimer);await refreshAccountState();return}console.error('Coins konnten nicht mit Supabase synchronisiert werden',e);if(Date.now()-(queueCoinSync.lastErrorAt||0)>30000){queueCoinSync.lastErrorAt=Date.now();say('Coins konnten nicht online gespeichert werden',4)}setTimeout(queueCoinSync,5000)})},500)}
+async function syncCoinsNow(){if(!authClient||!accountUser)return;const uid=accountUser.id;clearTimeout(coinSyncTimer);await coinSyncQueue;if(!authClient||!accountUser||accountUser.id!==uid)throw new Error('Anmeldesitzung wurde während des Kaufs beendet.');const amount=Math.max(0,Math.floor(Number(S.coins)||0)),{data,error}=await authClient.rpc('set_my_coins_guarded',{amount,expected_reset_version:coinResetVersion});if(error){if(isAdminResetConflict(error))await refreshAccountState();throw error}const synced=Number(data);if(!Number.isFinite(synced))throw new Error('Supabase lieferte keinen gültigen Coin-Stand.');if(!accountUser||accountUser.id!==uid)throw new Error('Anmeldesitzung wurde während des Kaufs beendet.');coinSyncUid=uid;coinSyncedAmount=synced;if(S.coins===amount)S.coins=synced;persistLocal()}
 async function refreshAccountState(){
  if(!authClient||!accountUser)return false;
  const uid=accountUser.id,wasBlocked=accountBlocked;
@@ -1211,7 +1212,10 @@ async function refreshAccountState(){
    if(!accountStateChannel)startAccountStatusRealtime(uid);
    return false
   }
-  applyAdminResetVersions(data.reset_versions);
+  const resetVersions=data.reset_versions&&typeof data.reset_versions==='object'&&!Array.isArray(data.reset_versions)?data.reset_versions:{};
+  coinResetVersion=typeof resetVersions.coins==='string'?resetVersions.coins:null;
+  inventoryResetVersion=typeof resetVersions.inventory==='string'?resetVersions.inventory:null;
+  applyAdminResetVersions(resetVersions);
   const serverWeaponIds=Array.isArray(data.weapon_ids)?data.weapon_ids.filter(id=>CATM[id]):null;
   const serverWeaponKey=serverWeaponIds?JSON.stringify([...new Set(serverWeaponIds)].sort()):null;
   const reloadWeapons=serverWeaponKey!==null&&weaponSyncUid===uid&&serverWeaponKey!==weaponSyncedIds;
@@ -1264,7 +1268,7 @@ function startPlayerPresence(){
  heartbeat();
  playerPresenceTimer=setInterval(heartbeat,20000);
 }
-function initAccountSystem(){if(!accountConfigured())return;try{authClient=window.supabase.createClient(SB_URL,SB_ANON_KEY);authClient.auth.onAuthStateChange((_event,session)=>{accountUser=session&&session.user||null;isAdminUser=false;updateAccountButton();if(accountUser){accountGatePending=true;showAccountLock('KONTO WIRD GEPRÜFT','Bitte warten, der Kontostatus wird geprüft.');setTimeout(async()=>{if(await refreshAccountState()){const uid=accountUser.id;rankLoadedUid='';await loadRankFromSupabase();startSocialRealtime(uid);await refreshAdminStatus(true);weaponSyncUid=uid;loadWeaponState()}},0)}else{accountBlocked=false;accountGatePending=false;coinSyncUid='';coinSyncedAmount=null;weaponSyncUid='';weaponSyncedIds='';clearTimeout(coinSyncTimer);clearTimeout(weaponSyncTimer);if(accountStateTimer){clearInterval(accountStateTimer);accountStateTimer=0}clearAccountLock();rankLoadedUid='';stopSocialRealtime()}});authClient.auth.getSession().then(async({data,error})=>{if(error)throw error;accountUser=data.session&&data.session.user||null;isAdminUser=false;updateAccountButton();if(accountUser){accountGatePending=true;showAccountLock('KONTO WIRD GEPRÜFT','Bitte warten, der Kontostatus wird geprüft.');if(await refreshAccountState()){const uid=accountUser.id;loadRankFromSupabase();startSocialRealtime(uid);refreshAdminStatus(true);weaponSyncUid=uid;loadWeaponState()}}else{accountBlocked=false;accountGatePending=false;clearAccountLock()}}).catch(e=>{console.error('Gespeicherte Anmeldung konnte nicht geladen werden',e);accountBlocked=true;accountGatePending=false;showAccountLock('KONTOSTATUS NICHT VERFÜGBAR','Der Kontostatus kann gerade nicht geprüft werden. Bitte lade die Seite erneut.')})}catch(e){console.error('Supabase konnte nicht initialisiert werden',e)}}
+function initAccountSystem(){if(!accountConfigured())return;try{authClient=window.supabase.createClient(SB_URL,SB_ANON_KEY);authClient.auth.onAuthStateChange((_event,session)=>{accountUser=session&&session.user||null;isAdminUser=false;updateAccountButton();if(accountUser){accountGatePending=true;showAccountLock('KONTO WIRD GEPRÜFT','Bitte warten, der Kontostatus wird geprüft.');setTimeout(async()=>{if(await refreshAccountState()){const uid=accountUser.id;rankLoadedUid='';await loadRankFromSupabase();startSocialRealtime(uid);await refreshAdminStatus(true);weaponSyncUid=uid;loadWeaponState()}},0)}else{accountBlocked=false;accountGatePending=false;coinSyncUid='';coinSyncedAmount=null;coinResetVersion=null;weaponSyncUid='';weaponSyncedIds='';inventoryResetVersion=null;clearTimeout(coinSyncTimer);clearTimeout(weaponSyncTimer);if(accountStateTimer){clearInterval(accountStateTimer);accountStateTimer=0}clearAccountLock();rankLoadedUid='';stopSocialRealtime()}});authClient.auth.getSession().then(async({data,error})=>{if(error)throw error;accountUser=data.session&&data.session.user||null;isAdminUser=false;updateAccountButton();if(accountUser){accountGatePending=true;showAccountLock('KONTO WIRD GEPRÜFT','Bitte warten, der Kontostatus wird geprüft.');if(await refreshAccountState()){const uid=accountUser.id;loadRankFromSupabase();startSocialRealtime(uid);refreshAdminStatus(true);weaponSyncUid=uid;loadWeaponState()}}else{accountBlocked=false;accountGatePending=false;clearAccountLock()}}).catch(e=>{console.error('Gespeicherte Anmeldung konnte nicht geladen werden',e);accountBlocked=true;accountGatePending=false;showAccountLock('KONTOSTATUS NICHT VERFÜGBAR','Der Kontostatus kann gerade nicht geprüft werden. Bitte lade die Seite erneut.')})}catch(e){console.error('Supabase konnte nicht initialisiert werden',e)}}
 function startLegacySocialRealtime(uid){if(!authClient)return;stopSocialRealtime();socialChannel=authClient.channel('snowfield-social-'+uid).on('postgres_changes',{event:'*',schema:'public',table:'friend_requests',filter:'recipient_id=eq.'+uid},()=>socialChanged('Neue Freundschaftsanfrage')).on('postgres_changes',{event:'*',schema:'public',table:'friend_requests',filter:'sender_id=eq.'+uid},()=>socialChanged('Freundschaftsanfrage aktualisiert')).on('postgres_changes',{event:'INSERT',schema:'public',table:'lobby_invites',filter:'recipient_id=eq.'+uid},()=>socialChanged('Neue Lobby-Einladung')).on('postgres_changes',{event:'UPDATE',schema:'public',table:'lobby_invites',filter:'sender_id=eq.'+uid},()=>socialChanged('Lobby-Einladung aktualisiert')).on('postgres_changes',{event:'*',schema:'public',table:'weapon_trades',filter:'recipient_id=eq.'+uid},()=>{if($('tradeLists'))tradeScreen();else if(mode!=='play')say('Neues Waffen-Trade-Angebot',4)}).on('postgres_changes',{event:'*',schema:'public',table:'weapon_trades',filter:'sender_id=eq.'+uid},()=>{if($('tradeLists'))tradeScreen()}).on('postgres_changes',{event:'*',schema:'public',table:'open_lobby_presence'},()=>{if($('friendsPage'))socialChanged('')}).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Freunde-Echtzeitverbindung:',status)})}
 function accountStateChanged(uid){clearTimeout(accountStateRefreshTimer);accountStateRefreshTimer=setTimeout(async()=>{if(!accountUser||accountUser.id!==uid)return;const updated=await refreshAccountState();if(!updated)return;rankLoadedUid='';await loadRankFromSupabase(true);if(mode==='menu'&&U.className==='main-menu')menu(true);else if(U.className==='wk'){const heading=(U.querySelector('h1')||{}).textContent;if(heading==='KISTEN & ARSENAL')locker();else if(heading==='ARSENAL')arsenal();else if(heading==='WAFFEN-SHOP'||heading==='WAFFENBAUER'||U.querySelector('.cm-top'))shop()}},120)}
 function startAccountStatusRealtime(uid){if(!authClient)return;if(accountStateChannel)authClient.removeChannel(accountStateChannel);accountStateChannel=authClient.channel('snowfield-account-state-'+uid).on('postgres_changes',{event:'UPDATE',schema:'public',table:'profiles',filter:'id=eq.'+uid},()=>accountStateChanged(uid)).on('postgres_changes',{event:'*',schema:'public',table:'user_moderation_state',filter:'user_id=eq.'+uid},()=>accountStateChanged(uid)).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Konto-Echtzeitverbindung:',status)})}
@@ -1320,7 +1324,7 @@ function queueWeaponSync(){
  if(key===weaponSyncedIds)return;
  clearTimeout(weaponSyncTimer);
  const uid=accountUser.id;
- weaponSyncTimer=setTimeout(()=>{weaponSyncQueue=weaponSyncQueue.then(async()=>{if(!authClient||!accountUser||accountUser.id!==uid||weaponSyncUid!==uid||accountBlocked)return;const current=[...new Set(S.own.filter(id=>CATM[id]))].sort();const{data,error}=await authClient.rpc('set_my_weapon_state',{weapon_ids:current});if(error)throw error;weaponSyncedIds=JSON.stringify(Array.isArray(data)?[...data].sort():current)}).catch(e=>{console.error('Waffenstand konnte nicht synchronisiert werden',e);say('Waffenstand konnte nicht online gespeichert werden',4);setTimeout(queueWeaponSync,5000)})},500)
+ weaponSyncTimer=setTimeout(()=>{weaponSyncQueue=weaponSyncQueue.then(async()=>{if(!authClient||!accountUser||accountUser.id!==uid||weaponSyncUid!==uid||accountBlocked)return;const current=[...new Set(S.own.filter(id=>CATM[id]))].sort();const{data,error}=await authClient.rpc('set_my_weapon_state_guarded',{weapon_ids:current,expected_reset_version:inventoryResetVersion});if(error)throw error;weaponSyncedIds=JSON.stringify(Array.isArray(data)?[...data].sort():current)}).catch(async e=>{if(isAdminResetConflict(e)){clearTimeout(weaponSyncTimer);await refreshAccountState();return}console.error('Waffenstand konnte nicht synchronisiert werden',e);say('Waffenstand konnte nicht online gespeichert werden',4);setTimeout(queueWeaponSync,5000)})},500)
 }
 async function loadWeaponState(){
  if(!authClient||!accountUser)return;
@@ -1331,7 +1335,7 @@ async function loadWeaponState(){
   if(!accountUser||accountUser.id!==uid||!Array.isArray(data))return;
   const cloud=data.filter(id=>CATM[id]);
   if(!cloud.length){
-   weaponSyncUid=uid;weaponSyncedIds=JSON.stringify([...S.own].sort());await authClient.rpc('set_my_weapon_state',{weapon_ids:S.own.filter(id=>CATM[id])});return
+   weaponSyncUid=uid;weaponSyncedIds=JSON.stringify([...S.own].sort());const{error:syncError}=await authClient.rpc('set_my_weapon_state_guarded',{weapon_ids:S.own.filter(id=>CATM[id]),expected_reset_version:inventoryResetVersion});if(syncError)throw syncError;return
   }
   BASEIDS.forEach(id=>{if(!cloud.includes(id))cloud.push(id)});
   S.own=cloud;
@@ -1984,7 +1988,7 @@ window.adminResetAccount=async function(targetId){
 <script>
 /* Admin dashboard refresh */
 (()=>{
-const A={rows:[],stats:{},total:0,page:0,size:20,status:'all',sort:'name',search:'',section:'accounts',request:0,notice:''};
+const A={rows:[],stats:{},total:0,page:0,size:20,status:'all',sort:'name',search:'',section:'accounts',request:0,notice:'',weaponPicker:null};
 let searchTimer=0;
 const labelStatus=row=>row.permanent_ban?'PERMANENT GESPERRT':row.banned_until&&new Date(row.banned_until)>new Date()?'GESPERRT BIS '+new Date(row.banned_until).toLocaleString('de-DE'):'AKTIV';
 const statusColor=row=>row.permanent_ban?'#ff7b7b':row.banned_until&&new Date(row.banned_until)>new Date()?'#ffd36b':'#7ce6a0';
@@ -2182,19 +2186,125 @@ window.adminResetSections=async function(targetId){
   adminNotice(`Teil-Reset für @${name} durchgeführt: ${selected}.`);await adminRefresh();
  }catch(error){console.error('Teil-Reset fehlgeschlagen',error);adminNotice(error.message||'Teil-Reset fehlgeschlagen.')}
 };
+function adminWeaponPickerCards(){
+ const picker=A.weaponPicker;if(!picker)return'';
+ const needle=picker.search.trim().toLowerCase();
+ const weapons=(picker.grant?CAT:CAT.filter(item=>picker.owned.includes(item.id)))
+  .filter(item=>picker.slot==='all'||item.s===Number(picker.slot))
+  .filter(item=>!needle||item.n.toLowerCase().includes(needle)||item.id.includes(needle));
+ return weapons.map(item=>{
+  const owned=picker.owned.includes(item.id),locked=!picker.grant&&BASEIDS.includes(item.id),disabled=picker.grant?owned:locked,selected=picker.selectedId===item.id;
+  const state=owned?'IM INVENTAR':locked?'STARTWAFFE NICHT ENTFERNBAR':picker.grant?'AUSWÄHLEN':'ENTFERNEN';
+  return`<button class="adp-weapon-card${selected?' selected':''}${disabled?' disabled':''}" ${disabled?'disabled':''} onclick="adminSelectWeapon('${item.id}')" style="--weapon-rarity:${RAR[item.q].c}"><span class="adp-weapon-art">${wSVG(item,48)}</span><b>${esc(item.n)}</b><small>${RAR[item.q].n} · ${state}</small></button>`
+ }).join('')||'<div class="adp-empty">Keine passenden Waffen gefunden.</div>'
+}
+function adminKnifeModel(weapon){
+ const group=new THREE.Group(),bladeColor=weapon.col||0xcfd5da;
+ const bladeMaterial=new THREE.MeshStandardMaterial({color:bladeColor,metalness:.82,roughness:.24});
+ const gripMaterial=new THREE.MeshStandardMaterial({color:weapon.q==='legendary'?0x75602a:0x493729,metalness:.28,roughness:.66});
+ const guardMaterial=new THREE.MeshStandardMaterial({color:weapon.q==='legendary'?0xd4af37:0x8b9299,metalness:.78,roughness:.3});
+ const axe=weapon.id==='energieaxt'||weapon.id==='beil',handle=new THREE.Mesh(new THREE.BoxGeometry(axe?.16:.13,axe?1.25:.78,.14),gripMaterial);
+ handle.position.set(axe?-.32:-.38,0,0);group.add(handle);
+ const guard=new THREE.Mesh(new THREE.BoxGeometry(axe?.72:.42,.11,.2),guardMaterial);
+ guard.position.set(axe?-.1:.04,axe?.36:0,0);group.add(guard);
+ const shape=new THREE.Shape();
+ if(axe){shape.moveTo(-.08,.31);shape.lineTo(.12,.65);shape.lineTo(.72,.58);shape.lineTo(.57,.18);shape.lineTo(.35,.03);shape.lineTo(.16,.18);shape.closePath()}
+ else{shape.moveTo(.12,-.055);shape.lineTo(.62,-.075);shape.lineTo(1.05,0);shape.lineTo(.62,.075);shape.lineTo(.12,.055);shape.closePath()}
+ const blade=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:.07,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.018,bevelThickness:.012}),bladeMaterial);
+ blade.position.set(axe?-.1:.14,axe?0:-.01,-.035);group.add(blade);
+ if(weapon.id==='doppelmesser'){const second=blade.clone();second.rotation.z=Math.PI;second.position.set(-.03,.02,.055);group.add(second)}
+ return group
+}
+function adminRenderWeaponPreview(element,weapon){
+ if(!element||!weapon)return;
+ try{
+  if(weapon.knife){
+   const gun=CAT.find(item=>!item.knife);if(!gun)throw new Error('Kein Waffenmodell für die Vorschau verfügbar.');
+   stage(element,gun,cur(gun.id));
+   if(GS.pv)GS.sc.remove(GS.pv);
+   GS.ry=.12;
+   const pv=GS.pv=new THREE.Group(),model=adminKnifeModel(weapon);pv.add(model);GS.sc.add(pv);pv.updateMatrixWorld(true);
+   const bounds=new THREE.Box3().setFromObject(model),center=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3());
+   model.position.sub(center);pv.scale.setScalar(2.5/Math.max(size.x,size.y,size.z,.01));
+   const width=Math.max(220,element.clientWidth),height=Math.max(130,element.clientHeight);
+   GS.r.setSize(width,height,false);GS.cam.aspect=width/height;GS.cam.updateProjectionMatrix()
+  }else stage(element,weapon,cur(weapon.id))
+ }catch(error){console.error('Admin-Waffenvorschau konnte nicht gerendert werden',error);element.innerHTML=`<small class="adp-empty">${esc(error.message||'3D-Vorschau nicht verfügbar.')}</small>`}
+}
+function renderAdminWeaponPicker(){
+ const picker=A.weaponPicker;if(!picker)return;
+ const search=picker.search.trim().toLowerCase(),pool=(picker.grant?CAT:CAT.filter(item=>picker.owned.includes(item.id)))
+  .filter(item=>picker.slot==='all'||item.s===Number(picker.slot))
+  .filter(item=>!search||item.n.toLowerCase().includes(search)||item.id.includes(search));
+ if(!pool.some(item=>item.id===picker.selectedId&&!((picker.grant&&picker.owned.includes(item.id))||(!picker.grant&&BASEIDS.includes(item.id))))){
+  const next=pool.find(item=>picker.grant?!picker.owned.includes(item.id):!BASEIDS.includes(item.id));
+  picker.selectedId=next?next.id:''
+ }
+ const selected=CATM[picker.selectedId],slotOptions=[['all','ALLE SLOTS'],['0','PISTOLEN'],['1','STURMGEWEHRE'],['2','SCHROTFLINTEN'],['3','SCHARFSCHÜTZEN'],['4','NAHKAMPF']];
+ const css=`<style>
+ #ui .adp-weapon-picker{width:min(980px,96vw);max-height:82vh;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(230px,.85fr);gap:10px;text-align:left}
+ #ui .adp-weapon-picker-head{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+ #ui .adp-weapon-picker-tools{grid-column:1/-1;display:flex;gap:7px;flex-wrap:wrap}
+ #ui .adp-weapon-picker-tools input{flex:1 1 180px;width:auto;text-align:left}
+ #ui .adp-weapon-picker-tools select{width:auto}
+ #ui .adp-weapon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:6px;max-height:52vh;overflow:auto;align-content:start;padding:2px}
+ #ui .adp-weapon-card{min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;border:1px solid var(--weapon-rarity);background:#07131ecc;text-align:center}
+ #ui .adp-weapon-card.selected{outline:2px solid #e6f5ff;outline-offset:1px;background:#123047}
+ #ui .adp-weapon-card.disabled{opacity:.42;cursor:not-allowed}
+ #ui .adp-weapon-art{width:100%;height:44px;display:grid;place-items:center}
+ #ui .adp-weapon-card b{font-size:10px;overflow-wrap:anywhere}
+ #ui .adp-weapon-card small{font-size:8px;line-height:1.3}
+ #ui .adp-weapon-preview{min-height:290px;display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid #55b7ff55;background:#07131ecc}
+ #ui .adp-weapon-preview-stage{min-height:180px;display:grid;place-items:center;background:radial-gradient(ellipse,#243644 0%,#071019 72%)}
+ #ui .adp-weapon-preview-stage canvas{width:100%;height:100%;min-height:180px;cursor:grab;touch-action:none}
+ #ui .adp-weapon-preview small{color:#9dbad0}
+ #ui .adp-weapon-picker-footer{grid-column:1/-1;display:flex;justify-content:flex-end;gap:7px;flex-wrap:wrap}
+ @media(max-width:680px){#ui .adp-weapon-picker{grid-template-columns:1fr}#ui .adp-weapon-picker-head,#ui .adp-weapon-picker-tools,#ui .adp-weapon-picker-footer{grid-column:1}#ui .adp-weapon-preview{min-height:230px}#ui .adp-weapon-grid{max-height:38vh}}
+ </style>`;
+ const name=esc(picker.targetName);
+ show(`${css}<div class="adp-weapon-picker"><div class="adp-weapon-picker-head"><div><h1>${picker.grant?'WAFFE GEBEN':'WAFFE ENTFERNEN'}</h1><small>@${name} · ${picker.owned.length} Waffen im Inventar</small></div><button onclick="adminCancelWeaponPicker()">ZURÜCK</button></div>${picker.error?`<div class="wk-note" style="grid-column:1/-1">${esc(picker.error)}</div>`:''}<div class="adp-weapon-picker-tools"><input id="adminWeaponSearch" placeholder="Waffe suchen …" value="${esc(picker.search)}" oninput="adminWeaponSearch(this.value)"><select onchange="adminWeaponSlot(this.value)">${slotOptions.map(([value,label])=>`<option value="${value}"${picker.slot===value?' selected':''}>${label}</option>`).join('')}</select></div><div id="adminWeaponChoices" class="adp-weapon-grid">${adminWeaponPickerCards()}</div><div class="adp-weapon-preview"><div id="adminWeaponPreview" class="adp-weapon-preview-stage">${selected?'':'<small>Wähle eine Waffe für die 3D-Vorschau.</small>'}</div><b>${selected?esc(selected.n):'Keine Waffe ausgewählt'}</b><small>${selected?`${RAR[selected.q].n} · ${selected.knife?'Nahkampf · Schaden '+selected.d:'Schaden '+selected.d+' · Magazin '+selected.mag}`:'Für diese Aktion gibt es keine passende Waffe.'}</small>${selected?`<button class="menu-primary" onclick="adminApplyWeapon()">${picker.grant?'DIESE WAFFE GEBEN':'DIESE WAFFE ENTFERNEN'}</button>`:''}</div><div class="adp-weapon-picker-footer"><button onclick="adminCancelWeaponPicker()">ABBRECHEN</button></div></div>`);
+ U.className='wk';
+ if(selected)requestAnimationFrame(()=>adminRenderWeaponPreview($('adminWeaponPreview'),selected))
+}
+window.adminWeaponSearch=function(value){
+ if(!A.weaponPicker)return;
+ A.weaponPicker.search=String(value||'');
+ const box=$('adminWeaponChoices');if(box)box.innerHTML=adminWeaponPickerCards()
+};
+window.adminWeaponSlot=function(value){
+ if(!A.weaponPicker)return;
+ A.weaponPicker.slot=['all','0','1','2','3','4'].includes(String(value))?String(value):'all';
+ renderAdminWeaponPicker()
+};
+window.adminSelectWeapon=function(weaponId){
+ const picker=A.weaponPicker,weapon=CATM[weaponId];if(!picker||!weapon)return;
+ if(picker.grant&&picker.owned.includes(weaponId)||!picker.grant&&(!picker.owned.includes(weaponId)||BASEIDS.includes(weaponId)))return;
+ picker.selectedId=weaponId;renderAdminWeaponPicker()
+};
+window.adminCancelWeaponPicker=function(){A.weaponPicker=null;adminDashboard()};
 window.adminWeapon=async function(targetId,grant){
  if(!(await adminReady()))return;
- const catalog=CAT.map(item=>`${item.id} — ${item.n}`).join('\n'),raw=window.prompt(`Waffen-ID ${grant?'zum Hinzufügen':'zum Entfernen'} eingeben:\n${catalog}`);
- if(raw===null)return;
- const weaponId=raw.trim().toLowerCase(),weapon=CAT.find(item=>item.id===weaponId);
- if(!weapon)return adminNotice('Unbekannte Waffen-ID.');
- const row=A.rows.find(item=>String(item.id)===String(targetId)),name=row&&row.username||String(targetId).slice(0,8);
+ const row=A.rows.find(item=>String(item.id)===String(targetId)),targetName=row&&row.username||String(targetId).slice(0,8);
  try{
-  await adminWaitForSelfSync(targetId);
-  const{error}=await authClient.rpc('admin_change_weapon',{target_user_id:targetId,weapon_id:weapon.id,grant_weapon:grant});if(error)throw error;
-  if(String(targetId)===accountUser.id)await loadWeaponState();
-  adminNotice(`${weapon.n} für @${name} ${grant?'freigeschaltet':'entfernt'}.`);await adminRefresh();
- }catch(error){console.error('Admin-Waffenaktion fehlgeschlagen',error);adminNotice(error.message||'Waffenaktion fehlgeschlagen.')}
+  const{data,error}=await authClient.rpc('admin_get_player_weapons',{target_user_id:targetId});if(error)throw error;
+  if(!Array.isArray(data))throw new Error('Supabase lieferte kein gültiges Spielerinventar.');
+  const owned=[...new Set(data.filter(id=>CATM[id]))];
+  A.weaponPicker={targetId:String(targetId),targetName:String(targetName),grant:!!grant,owned,selectedId:'',search:'',slot:'all',error:''};
+  renderAdminWeaponPicker()
+ }catch(error){console.error('Spielerinventar konnte nicht geladen werden',error);adminNotice(error.message||'Spielerinventar konnte nicht geladen werden.')}
+};
+window.adminApplyWeapon=async function(){
+ const picker=A.weaponPicker;if(!picker||!picker.selectedId)return;
+ if(!(await adminReady()))return;
+ const weapon=CATM[picker.selectedId];if(!weapon)return adminNotice('Die ausgewählte Waffe ist nicht mehr verfügbar.');
+ try{
+  await adminWaitForSelfSync(picker.targetId);
+  const{data,error}=await authClient.rpc('admin_change_weapon',{target_user_id:picker.targetId,weapon_id:weapon.id,grant_weapon:picker.grant});if(error)throw error;
+  if(!Array.isArray(data))throw new Error('Supabase hat keine aktualisierte Waffenliste zurückgegeben.');
+  if(accountUser&&picker.targetId.toLowerCase()===accountUser.id.toLowerCase())await loadWeaponState();
+  const message=`${weapon.n} für @${picker.targetName} ${picker.grant?'gegeben':'entfernt'}.`;
+  A.weaponPicker=null;adminNotice(message);await adminRefresh()
+ }catch(error){console.error('Admin-Waffenaktion fehlgeschlagen',error);picker.error=error.message||'Waffenaktion fehlgeschlagen.';renderAdminWeaponPicker()}
 };
 window.adminCoins=async function(targetId,mode){
  if(!(await adminReady()))return;
@@ -2220,8 +2330,12 @@ window.adminResetAccount=async function(targetId){
  if(window.prompt(`Zum Bestätigen den Benutzernamen eingeben: ${name}`)!==name)return adminNotice('Reset abgebrochen: Benutzername stimmt nicht überein.');
  try{
   await adminWaitForSelfSync(targetId);
-  const{error}=await authClient.rpc('admin_reset_account',{target_user_id:targetId});if(error)throw error;
-  if(String(targetId)===accountUser.id){await refreshAccountState();await loadRankFromSupabase(true)}
+  const{data,error}=await authClient.rpc('admin_reset_account',{target_user_id:targetId});if(error)throw error;
+  if(data!==true)throw new Error('Supabase hat den vollständigen Reset nicht bestätigt.');
+  if(String(targetId).toLowerCase()===accountUser.id.toLowerCase()){
+   if(!(await refreshAccountState()))throw new Error('Reset gespeichert, aber der eigene Kontostatus konnte nicht neu geladen werden.');
+   await loadRankFromSupabase(true)
+  }
   adminNotice(`@${name}: Spielstand und Moderationsstatus vollständig zurückgesetzt.`);await adminRefresh();
  }catch(error){console.error('Account-Reset fehlgeschlagen',error);adminNotice(error.message||'Account konnte nicht zurückgesetzt werden.')}
 };
