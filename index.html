@@ -123,6 +123,13 @@ button.wk-go{background:linear-gradient(135deg,#2178b5,#123d61);color:#fff}butto
 .wk-coll{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
 .wk-w{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border:1px solid var(--rc);border-radius:6px;background:linear-gradient(180deg,#0a1a29,color-mix(in srgb,var(--rc) 14%,#050c15))}
 .wk-w small{font-size:9px;text-align:center;opacity:1}.wk-w.lock{opacity:.35;filter:grayscale(1) brightness(.6)}
+#ui.wk .trade-inventory{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));max-height:210px;overflow:auto;padding:2px}
+#ui.wk .trade-weapon{min-height:112px;cursor:pointer}
+#ui.wk .trade-weapon.on{border-color:#ffd36b;box-shadow:0 0 14px #ffd36b88}
+#ui.wk .trade-weapon b{min-width:0;text-align:center;font-size:10px}
+#ui.wk .trade-weapon svg{width:84px;height:38px}
+#ui.wk .trade-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;align-items:center}
+#ui.wk .trade-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
 .wk-nav{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding-top:4px}.wk-nav button{flex:1 1 140px}
 .wk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
 .wk-slot{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--rc);border-radius:8px;background:linear-gradient(160deg,#0d2a44,#07121d)}
@@ -1142,7 +1149,46 @@ const accountConfigured=()=>!!(window.supabase&&/^https:\/\/[^/]+\.supabase\.co$
 function showAccountLock(title,message){let el=$('accountLock');if(!el){el=document.createElement('div');el.id='accountLock';el.style.cssText='position:fixed;inset:0;z-index:999999;display:flex;align-items:center;justify-content:center;padding:20px;background:#02050af2;color:#d7efff;text-align:center;font:16px/1.5 \"Courier New\",monospace';document.body.appendChild(el)}el.innerHTML=`<div style=\"max-width:560px;padding:28px;border:1px solid #55b7ff88;background:#07131e\"><h1>${esc(title)}</h1><p>${esc(message)}</p></div>`;el.style.display='flex'}
 function clearAccountLock(){const el=$('accountLock');if(el)el.style.display='none'}
 function queueCoinSync(){if(!authClient||!accountUser||accountBlocked||accountGatePending||coinSyncUid!==accountUser.id)return;const amount=Math.max(0,Math.floor(Number(S.coins)||0));if(amount===coinSyncedAmount)return;clearTimeout(coinSyncTimer);const uid=accountUser.id;coinSyncTimer=setTimeout(()=>{coinSyncQueue=coinSyncQueue.then(async()=>{if(!authClient||!accountUser||accountUser.id!==uid||coinSyncUid!==uid||accountBlocked)return;const target=Math.max(0,Math.floor(Number(S.coins)||0));if(target===coinSyncedAmount)return;const{data,error}=await authClient.rpc('set_my_coins',{amount:target});if(error)throw error;const synced=Number(data);if(!Number.isFinite(synced))throw new Error('Supabase lieferte keinen gültigen Coin-Stand.');coinSyncedAmount=synced;if(accountUser&&accountUser.id===uid&&S.coins===target)S.coins=synced;persistLocal();queueCoinSync()}).catch(e=>{console.error('Coins konnten nicht mit Supabase synchronisiert werden',e);if(Date.now()-(queueCoinSync.lastErrorAt||0)>30000){queueCoinSync.lastErrorAt=Date.now();say('Coins konnten nicht online gespeichert werden',4)}setTimeout(queueCoinSync,5000)})},500)}
-async function refreshAccountState(){if(!authClient||!accountUser)return false;const uid=accountUser.id,wasBlocked=accountBlocked;try{const{data,error}=await authClient.rpc('get_my_account_state');if(error)throw error;if(!accountUser||accountUser.id!==uid)return false;if(!data)throw new Error('Kein Kontostatus erhalten.');if(data.is_banned){accountBlocked=true;accountGatePending=false;stopSocialRealtime();leave();mode='pause';showAccountLock('KONTO GESPERRT','Dieses Konto ist gesperrt. Der Zugriff auf das Spiel ist deaktiviert.');return false}let coins=Number(data.coins);if(!Number.isFinite(coins)||coins<0)throw new Error('Ungültiger Coin-Stand im Profil.');if(!data.coins_initialized){const{data:initial,error:initialError}=await authClient.rpc('initialize_my_coins',{amount:Math.max(0,Math.floor(Number(S.coins)||0))});if(initialError)throw initialError;coins=Number(initial);if(!Number.isFinite(coins))throw new Error('Coin-Stand konnte nicht initialisiert werden.')}if(!accountUser||accountUser.id!==uid)return false;S.coins=Math.floor(coins);coinSyncUid=uid;coinSyncedAmount=S.coins;persistLocal();accountBlocked=false;accountGatePending=false;clearAccountLock();if(!accountStateTimer)accountStateTimer=setInterval(()=>{if(accountUser)refreshAccountState()},15000);if(!accountStateChannel)startAccountStatusRealtime(uid);if(wasBlocked){menu(true);startSocialRealtime(uid);refreshAdminStatus(true)}return true}catch(e){console.error('Kontostatus konnte nicht geprüft werden',e);accountBlocked=true;accountGatePending=false;stopSocialRealtime();leave();mode='pause';showAccountLock('KONTOSTATUS NICHT VERFÜGBAR','Fehler: '+(e.message||'Unbekannter Fehler')+'. Der Zugriff bleibt bis zur erfolgreichen Prüfung gesperrt.');if(!accountStateTimer)accountStateTimer=setInterval(()=>{if(accountUser)refreshAccountState()},15000);return false}}
+async function syncCoinsNow(){if(!authClient||!accountUser)return;const uid=accountUser.id;clearTimeout(coinSyncTimer);await coinSyncQueue;if(!authClient||!accountUser||accountUser.id!==uid)throw new Error('Anmeldesitzung wurde während des Kaufs beendet.');const amount=Math.max(0,Math.floor(Number(S.coins)||0)),{data,error}=await authClient.rpc('set_my_coins',{amount});if(error)throw error;const synced=Number(data);if(!Number.isFinite(synced))throw new Error('Supabase lieferte keinen gültigen Coin-Stand.');if(!accountUser||accountUser.id!==uid)throw new Error('Anmeldesitzung wurde während des Kaufs beendet.');coinSyncUid=uid;coinSyncedAmount=synced;if(S.coins===amount)S.coins=synced;persistLocal()}
+async function refreshAccountState(){
+ if(!authClient||!accountUser)return false;
+ const uid=accountUser.id,wasBlocked=accountBlocked;
+ let stage='get_my_account_state';
+ try{
+  const{data,error}=await authClient.rpc(stage);
+  if(error)throw error;
+  if(!accountUser||accountUser.id!==uid)return false;
+  if(!data)throw new Error('Kein Kontostatus erhalten.');
+  if(data.is_banned){
+   accountBlocked=true;accountGatePending=false;stopSocialRealtime();leave();mode='pause';
+   showAccountLock('KONTO GESPERRT','Dieses Konto ist gesperrt. Der Zugriff auf das Spiel ist deaktiviert.');
+   return false
+  }
+  let coins=Number(data.coins);
+  if(!Number.isFinite(coins)||coins<0)throw new Error('Ungültiger Coin-Stand im Profil.');
+  if(!data.coins_initialized){
+   stage='initialize_my_coins';
+   const{data:initial,error:initialError}=await authClient.rpc(stage,{amount:Math.max(0,Math.floor(Number(S.coins)||0))});
+   if(initialError)throw initialError;
+   coins=Number(initial);
+   if(!Number.isFinite(coins))throw new Error('Coin-Stand konnte nicht initialisiert werden.')
+  }
+  if(!accountUser||accountUser.id!==uid)return false;
+  S.coins=Math.floor(coins);coinSyncUid=uid;coinSyncedAmount=S.coins;persistLocal();
+  accountBlocked=false;accountGatePending=false;clearAccountLock();
+  if(!accountStateTimer)accountStateTimer=setInterval(()=>{if(accountUser)refreshAccountState()},15000);
+  if(!accountStateChannel)startAccountStatusRealtime(uid);
+  if(wasBlocked){menu(true);startSocialRealtime(uid);refreshAdminStatus(true)}
+  return true
+ }catch(e){
+  console.error('Kontostatus konnte nicht geprüft werden',stage,e);
+  accountBlocked=true;accountGatePending=false;stopSocialRealtime();leave();mode='pause';
+  const code=e&&e.code?' ('+e.code+')':'';
+  showAccountLock('KONTOSTATUS NICHT VERFÜGBAR','Fehler bei '+stage+': '+(e.message||'Unbekannter Fehler')+code+'. Der Zugriff bleibt bis zur erfolgreichen Prüfung gesperrt.');
+  if(!accountStateTimer)accountStateTimer=setInterval(()=>{if(accountUser)refreshAccountState()},15000);
+  return false
+ }
+}
 function accountUsername(){return accountUser&&accountUser.user_metadata&&accountUser.user_metadata.username||S.name}
 function updateAccountButton(){const b=$('accountButton');if(b)b.textContent=accountUser?'FREUNDE · '+accountUsername():'KONTO / FREUNDE'}
 async function refreshAdminStatus(redraw=false){const uid=accountUser&&accountUser.id;if(!authClient||!uid||accountBlocked||accountGatePending){isAdminUser=false;return false}isAdminUser=false;try{const{data,error}=await authClient.rpc('is_admin');if(!accountUser||accountUser.id!==uid)return false;isAdminUser=!error&&data===true&&accountUsername().toLowerCase()==='maxadmin'}catch(e){isAdminUser=false;console.error('Admin-Rechte konnten nicht geprüft werden',e)}if(redraw&&mode==='menu')menu(true);return isAdminUser}
@@ -1224,12 +1270,17 @@ async function loadWeaponState(){
   persistLocal();applyLoadout();
  }catch(e){console.error('Waffenstand konnte nicht geladen werden',e);weaponSyncUid=uid;say('Waffenstand konnte nicht online geladen werden',4)}
 }
+let tradeOfferId='';
+window.tradePick=id=>{if(!S.own.includes(id)||!CATM[id])return;tradeOfferId=id;tradeScreen()};
 async function tradeScreen(note=''){
  if(!authClient||!accountUser){openAccount('menu');return accountScreen(false,'Für Waffen-Trades melde dich zuerst an.')}
- show(`<h1>WAFFEN-TRADE</h1><small>${esc(accountUsername())} · Tausch nur zwischen registrierten Spielern</small>${note?`<small style="color:#ffd36b">${esc(note)}</small>`:''}<p>TRADE ERSTELLEN</p><div id="socialForms"><input id="tradeUsername" maxlength="12" autocomplete="off" placeholder="Empfänger"><select id="tradeOffer">${S.own.map(id=>`<option value="${esc(id)}">${esc(CATM[id].n)}</option>`).join('')}</select><select id="tradeRequest">${CAT.filter(c=>!BASEIDS.includes(c.id)).map(c=>`<option value="${esc(c.id)}">${esc(c.n)}</option>`).join('')}</select><button onclick="createWeaponTrade()">ANGEBOT SENDEN</button></div><div id="tradeLists"><small>Angebote werden geladen …</small></div><button onclick="menu(true)">ZURÜCK</button>`);
- U.className='';
+ await loadWeaponState();
+ const owned=S.own.filter(id=>CATM[id]);
+ if(!owned.includes(tradeOfferId))tradeOfferId=owned[0]||'';
+ const inventory=owned.length?owned.map(id=>{const c=CATM[id];return`<button class="wk-w trade-weapon${id===tradeOfferId?' on':''}" style="--rc:${RAR[c.q].c}" onclick="tradePick('${id}')">${wSVG(c,76)}<b>${esc(c.n)}</b><small>${RAR[c.q].n}</small></button>`}).join(''):'<small>Dein Inventar enthält keine Waffen.</small>';
+ show(`<div class="wk-top"><h1>WAFFEN-TRADE</h1><span class="wk-chip">${owned.length} WAFFEN</span></div><small>${esc(accountUsername())} · Wähle eine Waffe aus deinem Inventar zum Anbieten.</small>${note?`<div class="wk-note">${esc(note)}</div>`:''}<div class="wk-sec">DEIN INVENTAR · ${owned.length} WAFFEN</div><div class="wk-coll trade-inventory">${inventory}</div><p>TRADE ERSTELLEN</p><div class="trade-controls"><input id="tradeUsername" maxlength="12" autocomplete="off" placeholder="Empfänger"><input id="tradeOffer" type="hidden" value="${esc(tradeOfferId)}"><select id="tradeRequest">${CAT.filter(c=>!BASEIDS.includes(c.id)).map(c=>`<option value="${esc(c.id)}">${esc(c.n)}</option>`).join('')}</select><button class="wk-go" onclick="createWeaponTrade()">ANGEBOT SENDEN</button></div><div class="trade-lists" id="tradeLists"><small>Angebote werden geladen …</small></div><button onclick="menu(true)">ZURÜCK</button>`);
+ U.className='wk';
  try{
-  await loadWeaponState();
   const uid=accountUser.id;
   const{data,error}=await authClient.from('weapon_trades').select('id,sender_id,recipient_id,offer_weapon_id,request_weapon_id,status,created_at,expires_at').or(`sender_id.eq.${uid},recipient_id.eq.${uid}`).eq('status','pending').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false});
   if(error)throw error;
@@ -1438,7 +1489,8 @@ wBars=c=>wStat(c).map(([n,v])=>`<div class="wk-st"><span>${n}</span><div class="
 function locker(note){CASEBUSY=false;const own=S.own.length,tot=CAT.length,cases=Object.entries(CASES).map(([k,c])=>{const rc=k=='elite'?RAR.legendary.c:RAR.epic.c,seg=Object.entries(c.w),ok=S.coins>=c.p;return`<div class="wk-case" style="--rc:${rc}"><div class="wk-crate"><svg viewBox="0 0 64 48"><rect x="4" y="12" width="56" height="32" rx="3" fill="#0b1b2b" stroke="${rc}" stroke-width="2"/><rect x="4" y="12" width="56" height="9" fill="${rc}" opacity=".35"/><rect x="26" y="20" width="12" height="12" rx="2" fill="${rc}"/><path d="M8 12 L14 4 H50 L56 12" fill="none" stroke="${rc}" stroke-width="2"/></svg></div><b>${c.n}</b><div class="wk-odds">${seg.map(([q,v])=>`<i style="flex:${v};background:${RAR[q].c}" title="${RAR[q].n} ${v}%"></i>`).join('')}</div><small>${seg.map(([q,v])=>`<span style="color:${RAR[q].c}">${RAR[q].n} ${v}%</span>`).join(' · ')}</small><button class="${ok?'wk-go':'wk-no'}" onclick="openCase('${k}')">ÖFFNEN · ◎ ${c.p}</button></div>`}).join(''),
  grid=CAT.slice().sort((a,b)=>a.s-b.s||['common','rare','epic','legendary'].indexOf(a.q)-['common','rare','epic','legendary'].indexOf(b.q)).map(c=>{const h=S.own.includes(c.id);return`<div class="wk-w${h?'':' lock'}" style="--rc:${RAR[c.q].c}">${wSVG(c,40)}<small>${h?c.n:'???'}</small></div>`}).join('');
  show(`<div class="wk-top"><h1>KISTEN & ARSENAL</h1><span class="wk-chip">◎ <b>${S.coins}</b></span></div><div class="wk-sub"><span>Sammlung ${own}/${tot}</span><div class="wk-bar"><i style="width:${Math.round(own/tot*100)}%"></i></div></div><small>Doppelte Waffen geben Coins zurück (Selten ${RAR.rare.ref} · Episch ${RAR.epic.ref} · Legendär ${RAR.legendary.ref}).</small>${note?`<div class="wk-note">${note}</div>`:''}<div class="wk-cases">${cases}</div><div class="wk-sec">SAMMLUNG</div><div class="wk-coll">${grid}</div><div class="wk-nav"><button class="wk-go" onclick="arsenal()">ARSENAL</button><button onclick="shop()">WAFFEN-SHOP</button><button onclick="menu(true)">ZURÜCK</button></div>`);U.className='wk'}
-function openCase(k){if(CASEBUSY)return;const cs=CASES[k];if(!cs)return;if(S.coins<cs.p)return locker('Nicht genug Coins – dir fehlen '+(cs.p-S.coins)+'.');S.coins-=cs.p;const tot=Object.values(cs.w).reduce((a,b)=>a+b,0);let r=Math.random()*tot,q='rare';for(const[kk,v]of Object.entries(cs.w)){if(r<v){q=kk;break}r-=v}const pool=CAT.filter(c=>c.q==q),got=pool[Math.floor(Math.random()*pool.length)],dup=S.own.includes(got.id);if(dup)S.coins+=RAR[got.q].ref;else S.own.push(got.id);save();CASEBUSY=true;
+async function openCase(k){if(CASEBUSY)return;const cs=CASES[k];if(!cs)return;if(S.coins<cs.p)return locker('Nicht genug Coins – dir fehlen '+(cs.p-S.coins)+'.');const previousCoins=S.coins,previousOwn=S.own.slice();S.coins-=cs.p;const tot=Object.values(cs.w).reduce((a,b)=>a+b,0);let r=Math.random()*tot,q='rare';for(const[kk,v]of Object.entries(cs.w)){if(r<v){q=kk;break}r-=v}const pool=CAT.filter(c=>c.q==q),got=pool[Math.floor(Math.random()*pool.length)],dup=S.own.includes(got.id);if(dup)S.coins+=RAR[got.q].ref;else S.own.push(got.id);CASEBUSY=true;
+ try{await syncCoinsNow();save()}catch(e){S.coins=previousCoins;S.own=previousOwn;persistLocal();CASEBUSY=false;console.error('Kistenkauf konnte nicht gespeichert werden',e);return locker('Kauf fehlgeschlagen: Coins konnten nicht online gespeichert werden. '+(e.message||''))}
  const N=44,WIN=36,spin=CAT.filter(c=>c.q!='common'),strip=[];for(let i=0;i<N;i++)strip.push(i==WIN?got:spin[Math.floor(Math.random()*spin.length)]);
  show(`<div class="wk-top"><h1>${cs.n}</h1><span class="wk-chip">◎ <b>${S.coins}</b></span></div><div class="wk-reel"><div class="wk-strip" id="reel">${strip.map(c=>`<div class="wk-it" style="--rc:${RAR[c.q].c}">${wSVG(c,52)}<small>${c.n}</small></div>`).join('')}</div><div class="wk-mark"></div></div><div id="reelInfo" class="wk-res"></div>`);U.className='wk';
  const el=document.getElementById('reel');requestAnimationFrame(()=>{if(!el.isConnected)return;const w=el.firstChild.getBoundingClientRect().width,vw=el.parentElement.getBoundingClientRect().width;el.style.transition='transform 5s cubic-bezier(.12,.6,.1,1)';el.style.transform='translateX('+(-(WIN*w+w*(.15+Math.random()*.7)-vw/2))+'px)'});
