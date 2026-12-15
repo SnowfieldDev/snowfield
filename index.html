@@ -201,16 +201,18 @@ const hSnow=(x,z)=>{const e=Math.max(Math.abs(x),Math.abs(z)),f=Math.max(...HS.m
 const SNOW3_HILLS=[[-46,-44,32,12],[46,-44,32,12.5],[-46,44,32,12.5],[46,44,32,12]];
 const hSnow3=(x,z)=>{const e=Math.max(Math.abs(x),Math.abs(z)),r=Math.hypot(x,z),noise=(vn(x/24+11,z/24+4)-.5)*.8+(vn(x/10,z/10)-.5)*.18,hills=SNOW3_HILLS.reduce((v,[cx,cz,rad,height])=>v+height*(1-ss(rad*.38,rad,Math.hypot(x-cx,z-cz))),0);return noise-1.2*(1-ss(0,36,r))+hills+ss(90,100,e)*22};
 const hDropzone=(x,z)=>{const e=Math.max(Math.abs(x),Math.abs(z));
- const broad=(vn(x/155+21,z/170+8)-.5)*12+(vn(x/72+4,z/82+11)-.5)*6+(vn(x/32,z/36)-.5)*2;
- const rolling=Math.sin(x/75+z/110)*2.4+Math.sin(z/88-x/145)*1.8+Math.cos((x+z)/58)*1.2;
- const riverX=-35+Math.sin(z/120)*58+Math.sin(z/38)*7;
- const riverDistance=Math.abs(x-riverX);
- const riverDepth=8*(1-ss(26,74,riverDistance));
- const hills=[[-330,-180,210,15],[300,-240,230,18],[320,250,220,14],[-290,310,210,16],[20,40,170,12],[-480,-420,190,13],[460,390,190,14]]
-  .reduce((h,[cx,cz,r,high])=>{const d=Math.hypot(x-cx,z-cz);const hill=high*(1-ss(r*.18,r,d));return h+hill*(.82+.18*Math.cos(d/r*Math.PI*2))},0);
- const valleys=[[-50,-100,170,5],[100,-420,160,4],[410,-20,190,5],[-400,120,180,4]]
-  .reduce((h,[cx,cz,r,depth])=>h-depth*(1-ss(r*.55,r,Math.hypot(x-cx,z-cz))),0);
- return broad+rolling+hills+valleys-riverDepth+ss(540,600,e)*26};
+ const r=Math.hypot(x/1.04,z/1.18);
+ const coast=-Math.max(0,1-ss(510,590,r))*26;
+ const broad=(vn(x/180+31,z/190+14)-.5)*10+(vn(x/70+8,z/78+19)-.5)*5+(vn(x/28,z/31)-.5)*2;
+ const rolling=Math.sin(x/64+z/82)*2.2+Math.sin(z/58-x/102)*1.7+Math.cos((x-z)/48)*1.2;
+ const riverX=-18+Math.sin(z/145)*52+Math.sin(z/46)*8;
+ const riverDepth=7*(1-ss(20,68,Math.abs(x-riverX)));
+ const hills=[[-340,-300,210,30],[330,-260,230,34],[360,330,220,27],[-330,320,220,32],[20,10,170,20],[-500,-80,170,18],[500,20,180,21]]
+  .reduce((h,[cx,cz,rad,high])=>{const d=Math.hypot(x-cx,z-cz);const f=1-ss(rad*.35,rad,d);return h+high*f*(.84+.16*Math.cos(d/rad*Math.PI*2))},0);
+ const valleys=[[-10,-40,150,7],[210,-420,190,6],[-430,150,180,6],[460,-460,170,5]]
+  .reduce((h,[cx,cz,rad,depth])=>h-depth*(1-ss(rad*.45,rad,Math.hypot(x-cx,z-cz))),0);
+ const lake=5*(1-ss(42,130,Math.hypot(x-420,z+430)));
+ return coast+broad+rolling+hills+valleys-riverDepth-lake};
 const hMel=(x,z)=>{const e=Math.max(Math.abs(x),Math.abs(z)),st=u=>{const f=Math.floor(u);return(f+ss(.35,.65,u-f))*2.4};return ss(54,96,-z)*(15+vn(x/22+4,z/22)*5)+ss(54,96,z)*(12+vn(x/18+8,z/18)*4)+st(ss(66,98,-x)*5.5)*1.1+vn(x/6,z/6)*.25*ss(60,80,e)+ss(HW-6,HW,e)*22};
 const hRuin=(x,z)=>{const e=Math.max(Math.abs(x),Math.abs(z));let h=vn(x/10+5,z/10+5)*1.4+vn(x/4,z/4)*.3;for(const[cx,cz,r]of[[-10,-30,5],[12,10,5.5],[-22,-12,4.5],[34,-10,5],[5,24,4.5],[-34,-22,5],[-4,-14,3.5],[24,-34,4]]){const d=Math.hypot(x-cx,z-cz);h+=-1.6*(1-ss(0,r,d))+.4*ss(r*.7,r,d)*(1-ss(r,r*1.5,d))}for(const[hx,hz,r,hh]of [[-14,-6,10,4.5],[16,-8,9,5],[-2,14,8,3.5],[-38,-14,8,4],[-28,36,8,4],[4,-32,8,4.5],[28,26,8,3.5]]){const d=Math.hypot(x-hx,z-hz);h+=hh*(1-ss(0,r,d))*(.85+.3*vn(x/8+9,z/8+2))}return h+ss(44,50,e)*22};
 const hOpenLobby=(x,z)=>ss(930,1000,Math.max(Math.abs(x),Math.abs(z)))*18;
@@ -605,12 +607,12 @@ BF.snow3=()=>{
  forest(430,(x,z,r)=> (Math.abs(x)>66||Math.abs(z)>66)&&clear(x,z,r),true,true,11000)};
 BF.dropzone=()=>{
  TFM.dropzone=[
-  [-415,-245,-330,-120,-2],
-  [150,-410,-285,-175,1],
-  [260,370,120,220,-1],
-  [-390,-100,250,370,-2],
-  [-210,180,-90,120,0],
-  [-520,520,-540,-500,-2]
+  [-400,-250,-170,-20,-2],
+  [120,-420,400,-180,0],
+  [120,420,420,560,-2],
+  [-460,-100,-180,180,-1],
+  [-180,180,180,240,0],
+  [-540,540,-540,-500,-3]
  ];
  const road=(x,z,w,d)=>box(x,hAt(x,z)+.12,z,w,.18,d,0x4e5352,false,wm(0x555a58,w,.18,d,'c'));
  const cabin=(x,z,c,w=18,d=14,h=7.2)=>{
@@ -622,6 +624,18 @@ BF.dropzone=()=>{
  };
  SPM.dropzone=[[-430,-300],[-300,-210],[240,-250],[310,210],[-280,280],[0,30],[-120,-60],[120,90],[420,-80],[-470,420],[470,380],[-80,430]];
  MAPS.dropzone=['WINDKAMM','Große Alpenwelt mit Tälern, Flüssen, Orten, Hügelketten und Frachtlager · 1200×1200 m'];
+ const city=(cx,cz,n)=>{
+  for(let r=-2;r<=2;r++)for(let c=-2;c<=2;c++){
+   if((r===0&&Math.abs(c)<=1)||Math.abs(r)===2&&Math.abs(c)===2)continue;
+   const x=cx+c*34,z=cz+r*34,y=hAt(x,z),w=18+(n+r+c&1)*5,d=15+(n+c&1)*4,h=7+(Math.abs(r+c)%3)*3;
+   box(x,y,z,w,h,d,((r+c+n)&1)?0x7b8990:0x9a8166,true,wm(((r+c+n)&1)?0x7b8990:0x9a8166,w,h,d,'p'));
+   box(x,y+h,z,w+1.2,.55,d+1.2,0x3c4a50,false);
+   for(const side of[-1,1])for(let wx=-w*.28;wx<=w*.28;wx+=w*.28){const win=new THREE.Mesh(new THREE.BoxGeometry(2.4,2.2,.12),new THREE.MeshLambertMaterial({color:0x86aabd,emissive:0x203742,flatShading:true}));win.position.set(x+wx,y+h*.48,z+side*(d/2+.07));CG.add(win)}
+  }
+ };
+ city(20,-20,1);city(-330,300,3);
+ for(let i=-3;i<=3;i++)road(i*42,-20,30,5);
+ for(let i=-3;i<=3;i++)road(20,i*42,5,30);
  road(-300,-210,300,7);road(240,-250,310,7);road(310,210,280,7);road(-280,280,310,7);road(0,30,360,7);
  road(-300,-210,7,500);road(240,-250,7,460);road(310,210,7,380);
  [[-380,-180,0x927c62],[-350,-180,0x75837d],[-320,-180,0x9a876c],[-290,-180,0x75837d],[-260,-180,0x927c62],
