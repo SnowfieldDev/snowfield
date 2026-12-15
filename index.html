@@ -201,17 +201,19 @@ const hSnow=(x,z)=>{const e=Math.max(Math.abs(x),Math.abs(z)),f=Math.max(...HS.m
 const SNOW3_HILLS=[[-46,-44,32,12],[46,-44,32,12.5],[-46,44,32,12.5],[46,44,32,12]];
 const hSnow3=(x,z)=>{const e=Math.max(Math.abs(x),Math.abs(z)),r=Math.hypot(x,z),noise=(vn(x/24+11,z/24+4)-.5)*.8+(vn(x/10,z/10)-.5)*.18,hills=SNOW3_HILLS.reduce((v,[cx,cz,rad,height])=>v+height*(1-ss(rad*.38,rad,Math.hypot(x-cx,z-cz))),0);return noise-1.2*(1-ss(0,36,r))+hills+ss(90,100,e)*22};
 const hDropzone=(x,z)=>{const e=Math.max(Math.abs(x),Math.abs(z));
- const broad=(vn(x/110+21,z/125+8)-.5)*16+(vn(x/48+4,z/55+11)-.5)*7+(vn(x/19,z/23)-.5)*1.5;
- const ridge1=-Math.abs(x+z*.18+310)*.018,ridge2=-Math.abs(x-z*.22-260)*.014;
+ const broad=(vn(x/135+21,z/150+8)-.5)*22+(vn(x/58+4,z/68+11)-.5)*11+(vn(x/24,z/27)-.5)*3+(vn(x/9,z/11)-.5)*.8;
+ const ridgeNorth=-Math.abs(z+390)*.018*x*.0008;
+ const ridgeWest=-Math.abs(x+410)*.016*z*.0007;
+ const ridgeEast=-Math.abs(x-390)*.014*z*.0006;
+ const rolling=(Math.sin(x/62+z/95)*4.5+Math.sin(z/74-x/130)*3.2+Math.cos((x+z)/44)*2.1);
  const riverX=-35+Math.sin(z/120)*58+Math.sin(z/38)*7;
  const riverDistance=Math.abs(x-riverX);
- const riverDepth=9*(1-ss(22,92,riverDistance));
- let h=broad+ridge1+ridge2-riverDepth+ss(540,600,e)*38;
- for(const[cx,cz,r,flat]of[[-300,-210,145,.45],[240,-250,155,.35],[310,210,150,.3],[-280,280,155,.4],[0,30,110,.28]]){
-  const d=Math.hypot(x-cx,z-cz);
-  if(d<r)h=mix(h,Math.round(h*.12)*8,flat*(1-ss(r*.58,r,d)));
- }
- return h};
+ const riverDepth=14*(1-ss(24,96,riverDistance));
+ const hills=[[-330,-180,180,34],[300,-240,210,38],[320,250,190,31],[-290,310,180,36],[20,40,150,26],[-480,-420,170,28],[460,390,175,30]]
+  .reduce((h,[cx,cz,r,high])=>{const d=Math.hypot(x-cx,z-cz);const hill=high*(1-ss(r*.25,r,d))*(.78+.22*Math.cos(d/r*Math.PI*1.7));return h+hill},0);
+ const valleys=[[-50,-100,150,14],[100,-420,140,12],[410,-20,180,13],[-400,120,170,12]]
+  .reduce((h,[cx,cz,r,depth])=>h-depth*(1-ss(r*.45,r,Math.hypot(x-cx,z-cz))),0);
+ return broad+rolling+ridgeNorth+ridgeWest+ridgeEast+hills+valleys-riverDepth+ss(540,600,e)*38};
 const hMel=(x,z)=>{const e=Math.max(Math.abs(x),Math.abs(z)),st=u=>{const f=Math.floor(u);return(f+ss(.35,.65,u-f))*2.4};return ss(54,96,-z)*(15+vn(x/22+4,z/22)*5)+ss(54,96,z)*(12+vn(x/18+8,z/18)*4)+st(ss(66,98,-x)*5.5)*1.1+vn(x/6,z/6)*.25*ss(60,80,e)+ss(HW-6,HW,e)*22};
 const hRuin=(x,z)=>{const e=Math.max(Math.abs(x),Math.abs(z));let h=vn(x/10+5,z/10+5)*1.4+vn(x/4,z/4)*.3;for(const[cx,cz,r]of[[-10,-30,5],[12,10,5.5],[-22,-12,4.5],[34,-10,5],[5,24,4.5],[-34,-22,5],[-4,-14,3.5],[24,-34,4]]){const d=Math.hypot(x-cx,z-cz);h+=-1.6*(1-ss(0,r,d))+.4*ss(r*.7,r,d)*(1-ss(r,r*1.5,d))}for(const[hx,hz,r,hh]of [[-14,-6,10,4.5],[16,-8,9,5],[-2,14,8,3.5],[-38,-14,8,4],[-28,36,8,4],[4,-32,8,4.5],[28,26,8,3.5]]){const d=Math.hypot(x-hx,z-hz);h+=hh*(1-ss(0,r,d))*(.85+.3*vn(x/8+9,z/8+2))}return h+ss(44,50,e)*22};
 const hOpenLobby=(x,z)=>ss(930,1000,Math.max(Math.abs(x),Math.abs(z)))*18;
@@ -631,7 +633,6 @@ BF.dropzone=()=>{
   box(x,y,z,1.2,18,.16,0x7d6a49,false)
  };
  tower(310,-250);tower(-300,-210);tower(0,30);
- for(const [x,z]of[[-125,-125],[125,-125],[-130,125],[130,125],[-420,-420],[420,-420],[-420,420],[420,420]]){const y=hAt(x,z),rock=new THREE.Mesh(new THREE.IcosahedronGeometry(11,1),L({color:0x77858b,flatShading:true}));rock.position.set(x,y+8,z);rock.scale.set(1.6,1.1,1.2);CG.add(rock);circ.push([x,z,11])}
  const lakeZ=-420,riverLakeX=260;
  const lake=new THREE.Mesh(new THREE.CircleGeometry(70,64).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({color:0x78abc1,emissive:0x1d3d4d,transparent:true,opacity:.86}));lake.position.set(riverLakeX,hAt(riverLakeX,lakeZ)+.35,lakeZ);CG.add(lake);
  for(let z=-540;z<=540;z+=18){
@@ -642,7 +643,7 @@ BF.dropzone=()=>{
  const bridgeZ=-210,bridgeX=-35+Math.sin(bridgeZ/120)*58+Math.sin(bridgeZ/38)*7;
  for(let i=-1;i<=1;i++)box(bridgeX+i*9,hAt(bridgeX+i*9,bridgeZ)+.15,bridgeZ,7,.6,72,0x5a4a38,true);
  for(const [x,z]of[[-430,-300],[240,-250],[310,210],[-280,280],[0,30],[420,-80],[-470,420],[470,380]]){const y=hAt(x,z);for(let i=0;i<3;i++)box(x+(i-1)*14,y,z+11,9,1.6,7,0x707b78,true)}
- forest(1600,(x,z,r)=>Math.max(Math.abs(x),Math.abs(z))<560&&[[-300,-210],[240,-250],[310,210],[-280,280],[0,30]].every(([cx,cz])=>Math.hypot(x-cx,z-cz)>62+r)&&Math.abs(x-(-35+Math.sin(z/120)*58+Math.sin(z/38)*7))>38+r,false,true,26000)
+ forest(1600,(x,z,r)=>Math.max(Math.abs(x),Math.abs(z))<560&&[[-300,-210],[240,-250],[310,210],[-280,280],[0,30]].every(([cx,cz])=>Math.hypot(x-cx,z-cz)>62+r)&&Math.abs(x-(-35+Math.sin(z/120)*58+Math.sin(z/38)*7))>38+r,false,false,26000)
 };
 BF.ruin=()=>{RMP.ruin=[];SPM.ruin=[[0,-40],[-14,-18],[14,-18],[-18,0],[18,0],[0,14],[-40,-4],[40,-4],[-20,24],[22,24],[0,40],[-40,34],[40,34]];MAPS.ruin=['SNOWFIELD 2','Verwüstetes Schneefeld mit Ruinen, Wracks und mehreren Hügeln · 100×100 m'];
  const BRK=[0x6a625a,0x7a6a5a,0x5a5a60,0x70665a],RU=[[-30,-28,12,8],[28,-30,10,9],[0,-8,10,8],[-32,10,10,10],[30,12,12,8],[-10,30,9,8],[14,34,9,8]];
