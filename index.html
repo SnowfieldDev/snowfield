@@ -2675,7 +2675,7 @@ window.QPOST=(sc,cm)=>{const p=QPP[MAPK];if(!p||!window.PostKit||S.post&&C.width
 
 /* === EINSCHÜSSE, SPLITTER, ZERSTÖRUNG === */
 (()=>{
-const _gtx=gtx;gtx=function(n,rx,ry){const t=_gtx(n,rx,ry);if(t)t.userData.n=n;return t};
+const _gtx=gtx;gtx=function(n,rx,ry){const t=_gtx(n,rx,ry);try{if(t&&typeof t==='object'){if(!t.userData)t.userData={};t.userData.n=n}}catch(e){}return t};
 const _box=box;box=function(x,y0,z,w,h,d,c,solid,mt){const n=solids.length,m=_box.apply(this,arguments);if(solids.length>n){const s=solids[solids.length-1];s.m=m;s.dim=[w,h,d]}return m};
 const kindOf=s=>{const m=s&&s.m&&s.m.material;if(!m)return'stone';const n=m.map&&m.map.userData&&m.map.userData.n;if(n=='rustmetal')return'metal';if(n=='wood'||n=='planks')return'wood';if(n)return'stone';if(m.metalness>.4)return'metal';return'stone'};
 // Fenster und Neon registrieren (Altstadt/Fabrik/Basis)
