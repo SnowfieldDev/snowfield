@@ -4289,6 +4289,27 @@ function step(){if(mode!=='menu'||document.hidden)return;
 (function loop(){setTimeout(loop,mode==='menu'?120:2000);try{step()}catch(e){}})();
 window.QPRECOMP=()=>({done:[...done],cur:cur&&cur.k,left:cur&&cur.reps.length,tex:texQ&&texQ.length});
 })();
+/* ===== Texturen der Karten im Menü schon auf die Grafikkarte laden (Schießstand zuerst) ===== */
+(()=>{const ORDER=['range','inf','altstadt','fabrik','basis','warte'];const up=new WeakSet();let q=null,mi=0;
+const SL=['map','normalMap','roughnessMap','metalnessMap','bumpMap','emissiveMap','alphaMap','aoMap','lightMap'];
+function collect(k){const L=[],seen=new Set();const add=t=>{if(t&&t.isTexture&&!seen.has(t)&&!up.has(t)){seen.add(t);L.push(t)}};const g=MP[k]&&MP[k].g;if(g)g.traverse(o=>{const ms=o.material?[].concat(o.material):[];for(const m of ms){for(const s of SL)add(m[s]);if(S.graphics==='hd'&&typeof HDMAT!=='undefined'){const h=HDMAT.get(m);if(h)for(const s of SL)add(h[s])}}});if(typeof TX!=='undefined')add(TX[k]);return L}
+function tick(){if(mode!=='menu'||document.hidden)return;if(!q||!q.length){if(mi>=ORDER.length)return;q=collect(ORDER[mi++]);return}
+ const t0=performance.now();while(q.length&&performance.now()-t0<12){const t=q.shift();try{ren.initTexture(t);up.add(t)}catch(e){}}}
+(function loop(){setTimeout(loop,mode==='menu'?90:2000);try{tick()}catch(e){}})();
+// Beim Betreten trotzdem fehlende Texturen sofort (in einem Rutsch) hochladen statt verteilt über die ersten Bilder
+window.QTEXUP=k=>{for(const t of collect(k)){try{ren.initTexture(t);up.add(t)}catch(e){}}};
+})();
+/* ===== Schwache Laptops/PCs: Leistungsmodus automatisch ===== */
+(()=>{const _set=window.QGQSET;if(_set)window.QGQSET=q=>{S.gqManual=1;return _set(q)};
+function gpuName(){try{const gl=ren.getContext(),e=gl.getExtension('WEBGL_debug_renderer_info');return String(e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)||'')}catch(e){return ''}}
+const g=gpuName(),weakGpu=/intel|uhd|hd graphics|iris|mali|adreno|powervr|swiftshader|llvmpipe|software|microsoft basic|vega [36]\b|radeon\(tm\) graphics|apple gpu/i.test(g)&&!/apple m\d/i.test(g);
+const weakCpu=(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4;
+window.QGPU=g;
+if(!S.gqV4){S.gqV4=1;if(!S.gqManual&&(weakGpu||weakCpu)&&S.gq!=='low'){S.gq='perf';try{save()}catch(e){}window.QPERF_APPLY&&QPERF_APPLY()}}
+// Läuft es trotzdem dauerhaft langsam, einmalig selbst auf Leistung schalten (nur wenn nicht von Hand eingestellt)
+let low=0,t=0;QPRE_L.push(dt=>{if(S.gqManual||S.gq==='perf'||S.gq==='low'||document.hidden)return;t+=dt||0;if(t<1)return;t=0;if(typeof FPSV==='number'&&FPSV>0&&FPSV<38)low++;else low=Math.max(0,low-1);
+ if(low>=8){low=0;S.gq='perf';try{save()}catch(e){}window.QPERF_APPLY&&QPERF_APPLY();try{say('Leistungsmodus eingeschaltet – flüssiger (Einstellungen → Grafik-Qualität)',4)}catch(e){}}});
+})();
 
 }catch(__e){console.error("Modul feat_o.js",__e);(window.__bootErrs=window.__bootErrs||[]).push("Modul feat_o.js: "+(__e&&__e.message))}
 try{
