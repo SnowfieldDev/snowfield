@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, master]
-    paths: ['index.html', 'vendor/**', 'ios/**', 'snowfield-ios.zip', '.github/workflows/ios-ipa.yml']
+    paths: ['index.html', 'vendor/**', 'news/**', 'ios/**', 'snowfield-ios.zip', '.github/workflows/ios-ipa.yml']
 
 permissions:
   contents: write
@@ -43,6 +43,7 @@ jobs:
             mkdir -p ios/game/vendor
             cp index.html ios/game/index.html
             if [ -d vendor ]; then cp -R vendor/. ios/game/vendor/; fi
+            if [ -d news ]; then mkdir -p ios/game/news && cp -R news/. ios/game/news/; fi
           fi
           ls -la ios/game ios/game/vendor
           test -f ios/game/index.html
