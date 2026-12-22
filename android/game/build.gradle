@@ -1,0 +1,15 @@
+plugins { id "com.android.application" }
+android {
+    namespace "de.snowfield.game"
+    compileSdk 35
+    defaultConfig {
+        applicationId "de.snowfield.game"
+        minSdk 24
+        targetSdk 35
+        versionCode Integer.parseInt(project.findProperty("appCode") ?: "21")
+        versionName project.findProperty("appName") ?: "2.0"
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
+    androidResources { noCompress "mp4" }
+    lint { abortOnError false; checkReleaseBuilds false }
+}

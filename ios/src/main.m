@@ -2,10 +2,65 @@
 #import <UIKit/UIKit.h>
 #import <WebKit/WebKit.h>
 #import <AVFoundation/AVFoundation.h>
+#import <CommonCrypto/CommonDigest.h>
 
 @interface GameViewController : UIViewController <WKUIDelegate, WKNavigationDelegate>
 @property (nonatomic, strong) WKWebView *web;
+@property (nonatomic, strong) NSURL *gameDir;          // daraus läuft das Spiel gerade
+@property (nonatomic, strong) NSDictionary *pending;   // gefundene neue Version
+@property (nonatomic) BOOL busy;
+@property (nonatomic) NSTimeInterval lastCheck;
+- (void)checkForUpdate;
 @end
+
+/* ---------- Updater: neue Spielversion von GitHub ---------- */
+static NSString *const kRaw = @"https://raw.githubusercontent.com/amax8707-collab/ps1-classic/";
+static NSString *const kActive = @"spielCommit";
+static NSString *const kManifest = @"game-version.json";
+
+static NSString *SHA256Hex(NSData *d) {
+    unsigned char h[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(d.bytes, (CC_LONG)d.length, h);
+    NSMutableString *s = [NSMutableString string];
+    for (int i = 0; i < CC_SHA256_DIGEST_LENGTH; i++) [s appendFormat:@"%02x", h[i]];
+    return s;
+}
+// Nur eine vollständige, saubere Versionsdatei annehmen
+static NSDictionary *ParseManifest(NSData *d) {
+    if (!d || d.length > 1000000) return nil;
+    NSDictionary *m = [NSJSONSerialization JSONObjectWithData:d options:0 error:nil];
+    if (![m isKindOfClass:NSDictionary.class]) return nil;
+    NSString *c = m[@"commit"]; NSDictionary *f = m[@"files"];
+    if (![m[@"build"] isKindOfClass:NSNumber.class] || ![c isKindOfClass:NSString.class] || ![f isKindOfClass:NSDictionary.class]) return nil;
+    if ([c rangeOfString:@"^[0-9a-f]{40}$" options:NSRegularExpressionSearch].location == NSNotFound || !f[@"index.html"]) return nil;
+    for (NSString *k in f) {
+        BOOL ok = [k isEqualToString:@"index.html"] || [k hasPrefix:@"vendor/"] || [k hasPrefix:@"news/"];
+        if (!ok || [k containsString:@".."] || ![f[k] isKindOfClass:NSDictionary.class] || ![f[k][@"sha256"] isKindOfClass:NSString.class]) return nil;
+    }
+    return m;
+}
+static NSDictionary *ManifestIn(NSURL *dir) {
+    return dir ? ParseManifest([NSData dataWithContentsOfURL:[dir URLByAppendingPathComponent:kManifest]]) : nil;
+}
+static NSURL *UpdateBase(void) {
+    NSFileManager *fm = NSFileManager.defaultManager;
+    NSURL *u = [[fm URLForDirectory:NSApplicationSupportDirectory inDomain:NSUserDomainMask appropriateForURL:nil create:YES error:nil] URLByAppendingPathComponent:@"spiel" isDirectory:YES];
+    [fm createDirectoryAtURL:u withIntermediateDirectories:YES attributes:nil error:nil];
+    [u setResourceValue:@YES forKey:NSURLIsExcludedFromBackupKey error:nil];
+    return u;
+}
+// Geladene Version nehmen, wenn sie neuer ist als die in der App mitgelieferte
+static NSURL *CurrentGameDir(void) {
+    NSURL *bundled = [NSBundle.mainBundle URLForResource:@"game" withExtension:nil];
+    NSString *c = [NSUserDefaults.standardUserDefaults stringForKey:kActive];
+    if (c.length) {
+        NSURL *d = [UpdateBase() URLByAppendingPathComponent:c isDirectory:YES];
+        NSDictionary *m = ManifestIn(d);
+        if (m && [NSFileManager.defaultManager fileExistsAtPath:[d URLByAppendingPathComponent:@"index.html"].path]
+            && [m[@"build"] longLongValue] > [ManifestIn(bundled)[@"build"] longLongValue]) return d;
+    }
+    return bundled;
+}
 
 @implementation GameViewController
 
@@ -39,13 +94,120 @@
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    NSURL *dir = [[NSBundle mainBundle] URLForResource:@"game" withExtension:nil];
-    NSURL *index = [dir URLByAppendingPathComponent:@"index.html"];
-    if (dir && [[NSFileManager defaultManager] fileExistsAtPath:index.path]) {
-        [self.web loadFileURL:index allowingReadAccessToURL:dir];
+    [self loadGame];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(checkForUpdate) name:UIApplicationDidBecomeActiveNotification object:nil];
+    // Wurde ein Update während einer Runde gefunden, erst im Menü fragen
+    [NSTimer scheduledTimerWithTimeInterval:15 repeats:YES block:^(NSTimer *t){ [self offerUpdate]; }];
+}
+
+- (void)loadGame {
+    self.gameDir = CurrentGameDir();
+    NSURL *index = [self.gameDir URLByAppendingPathComponent:@"index.html"];
+    if (self.gameDir && [NSFileManager.defaultManager fileExistsAtPath:index.path]) {
+        [self.web loadFileURL:index allowingReadAccessToURL:self.gameDir];
     } else {
         [self.web loadHTMLString:@"<body style='background:#000;color:#fff;font:20px -apple-system;padding:40px'>Spieldateien fehlen (game/index.html).</body>" baseURL:nil];
     }
+}
+
+- (NSURLSession *)session {
+    static NSURLSession *s; static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSURLSessionConfiguration *c = NSURLSessionConfiguration.ephemeralSessionConfiguration;
+        c.requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData; c.timeoutIntervalForRequest = 30;
+        s = [NSURLSession sessionWithConfiguration:c];
+    });
+    return s;
+}
+
+- (void)checkForUpdate {
+    NSTimeInterval now = NSDate.date.timeIntervalSince1970;
+    if (self.busy || self.pending || now - self.lastCheck < 300) return;
+    self.lastCheck = now;
+    NSURL *u = [NSURL URLWithString:[NSString stringWithFormat:@"%@main/%@?t=%.0f", kRaw, kManifest, now]];
+    [[self.session dataTaskWithURL:u completionHandler:^(NSData *d, NSURLResponse *r, NSError *e) {
+        NSDictionary *m = (!e && [(NSHTTPURLResponse *)r statusCode] == 200) ? ParseManifest(d) : nil;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!m) { self.lastCheck = 0; return; } // offline: beim nächsten Öffnen erneut versuchen
+            if ([m[@"build"] longLongValue] > [ManifestIn(self.gameDir)[@"build"] longLongValue]) { self.pending = m; [self offerUpdate]; }
+        });
+    }] resume];
+}
+
+- (void)offerUpdate {
+    if (!self.pending || self.busy || self.presentedViewController || !self.view.window) return;
+    // Nie mitten in einer Runde stören
+    [self.web evaluateJavaScript:@"(function(){try{return mode==='menu'?1:0}catch(e){return 1}})()" completionHandler:^(id v, NSError *e) {
+        if (!self.pending || self.busy || self.presentedViewController) return;
+        if (!e && [v respondsToSelector:@selector(intValue)] && [v intValue] == 0) return;
+        if (NSProcessInfo.processInfo.environment[@"SNOWFIELD_AUTOUPDATE"]) { [self installUpdate]; return; } // nur für automatische Tests
+        UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Update verfügbar" message:@"Es gibt eine neue Version von SNOWFIELD." preferredStyle:UIAlertControllerStyleAlert];
+        [a addAction:[UIAlertAction actionWithTitle:@"Später" style:UIAlertActionStyleCancel handler:^(UIAlertAction *x){ self.pending = nil; }]];
+        UIAlertAction *go = [UIAlertAction actionWithTitle:@"Jetzt aktualisieren" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){ [self installUpdate]; }];
+        [a addAction:go]; a.preferredAction = go;
+        [self presentViewController:a animated:YES completion:nil];
+    }];
+}
+
+- (void)installUpdate {
+    NSDictionary *m = self.pending; if (!m || self.busy) return;
+    self.busy = YES;
+    UIAlertController *p = [UIAlertController alertControllerWithTitle:@"Update wird geladen" message:@"Bitte kurz warten …" preferredStyle:UIAlertControllerStyleAlert];
+    void (^start)(void) = ^{
+        NSURL *from = self.gameDir;
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            BOOL ok = [self download:m from:from progress:^(NSUInteger i, NSUInteger n) {
+                dispatch_async(dispatch_get_main_queue(), ^{ p.message = [NSString stringWithFormat:@"Datei %lu von %lu", (unsigned long)i, (unsigned long)n]; });
+            }];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                self.busy = NO; self.pending = nil;
+                [p dismissViewControllerAnimated:YES completion:^{
+                    if (ok) { [self loadGame]; return; }
+                    UIAlertController *f = [UIAlertController alertControllerWithTitle:@"Update nicht geladen" message:@"Prüfe deine Internetverbindung und öffne die App noch einmal. Du kannst mit der bisherigen Version weiterspielen." preferredStyle:UIAlertControllerStyleAlert];
+                    [f addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+                    [self presentViewController:f animated:YES completion:nil];
+                }];
+            });
+        });
+    };
+    [self presentViewController:p animated:YES completion:start];
+}
+
+// Erst alles in einen neuen Ordner laden und prüfen, dann umschalten: Bricht es ab, bleibt die alte Version unberührt
+- (BOOL)download:(NSDictionary *)m from:(NSURL *)from progress:(void (^)(NSUInteger, NSUInteger))progress {
+    NSFileManager *fm = NSFileManager.defaultManager; NSURL *base = UpdateBase(); NSString *commit = m[@"commit"];
+    NSURL *tmp = [base URLByAppendingPathComponent:@"neu" isDirectory:YES], *dst = [base URLByAppendingPathComponent:commit isDirectory:YES];
+    [fm removeItemAtURL:tmp error:nil];
+    NSDictionary *files = m[@"files"], *old = ManifestIn(from)[@"files"]; NSUInteger i = 0;
+    for (NSString *path in files) {
+        progress(++i, files.count);
+        NSURL *out = [tmp URLByAppendingPathComponent:path]; NSString *sha = files[path][@"sha256"];
+        [fm createDirectoryAtURL:out.URLByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
+        NSData *data = nil;
+        if ([old[path][@"sha256"] isEqual:sha]) data = [NSData dataWithContentsOfURL:[from URLByAppendingPathComponent:path]];
+        if (!data || ![SHA256Hex(data) isEqualToString:sha]) {
+            NSString *enc = [path stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLPathAllowedCharacterSet];
+            NSURL *u = [NSURL URLWithString:[NSString stringWithFormat:@"%@%@/%@", kRaw, commit, enc]];
+            __block NSData *got = nil; dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+            [[self.session dataTaskWithURL:u completionHandler:^(NSData *d, NSURLResponse *r, NSError *e) {
+                if (!e && [(NSHTTPURLResponse *)r statusCode] == 200) got = d;
+                dispatch_semaphore_signal(sem);
+            }] resume];
+            dispatch_semaphore_wait(sem, DISPATCH_TIME_FOREVER);
+            data = got;
+            if (!data || ![SHA256Hex(data) isEqualToString:sha]) return NO;
+        }
+        if (![data writeToURL:out options:NSDataWritingAtomic error:nil]) return NO;
+    }
+    NSData *mj = [NSJSONSerialization dataWithJSONObject:m options:0 error:nil];
+    if (![mj writeToURL:[tmp URLByAppendingPathComponent:kManifest] atomically:YES]) return NO;
+    [fm removeItemAtURL:dst error:nil];
+    if (![fm moveItemAtURL:tmp toURL:dst error:nil]) return NO;
+    [NSUserDefaults.standardUserDefaults setObject:commit forKey:kActive];
+    for (NSURL *u in [fm contentsOfDirectoryAtURL:base includingPropertiesForKeys:nil options:0 error:nil])
+        if (![u.lastPathComponent isEqualToString:commit]) [fm removeItemAtURL:u error:nil];
+    NSLog(@"SNOWFIELD Update installiert: %@", commit);
+    return YES;
 }
 
 // Vollbild: keine Statusleiste, Home-Balken ausblenden, Wischgesten am Rand nicht sofort auslösen

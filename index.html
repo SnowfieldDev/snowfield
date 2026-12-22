@@ -764,7 +764,7 @@ const CGS=16;let CGR=null,CGK='';
 function cgrid(){const k=MAPK+'|'+circ.length;if(CGR&&CGK===k)return CGR;const m=new Map();for(const c of circ){const r=c[2]+3;for(let i=Math.floor((c[0]-r)/CGS),i1=Math.floor((c[0]+r)/CGS);i<=i1;i++)for(let j=Math.floor((c[1]-r)/CGS),j1=Math.floor((c[1]+r)/CGS);j<=j1;j++){const q=i*4096+j;let a=m.get(q);if(!a)m.set(q,a=[]);a.push(c)}}CGK=k;return CGR=m}
 const NONE=[],circAt=(x,z)=>cgrid().get(Math.floor(x/CGS)*4096+Math.floor(z/CGS))||NONE,
 circSeg=(x0,z0,x1,z1)=>{const g=cgrid(),a=Math.floor(Math.min(x0,x1)/CGS),a1=Math.floor(Math.max(x0,x1)/CGS),b=Math.floor(Math.min(z0,z1)/CGS),b1=Math.floor(Math.max(z0,z1)/CGS);if((a1-a+1)*(b1-b+1)>300)return circ;const o=[];for(let i=a;i<=a1;i++)for(let j=b;j<=b1;j++){const l=g.get(i*4096+j);if(l)for(const c of l)o.push(c)}return o};
-let CLM=.2;const RMP={};const hit=(x,z,r,py=0)=>{const __bs=window.QSEGSOL&&QSEGSOL();for(const s of (__bs||solids)){if(s[6]&&py<-1e8||s[7]&&MAPK=='openlobby'&&OPEN_STATE.inCar&&openCurrentCar&&s===openCurrentCar.solid)continue;if(s[4]!==undefined&&py>=s[4]-CLM||s[5]!==undefined&&py>-1e8&&py+1.8<=s[5]+.2)continue;const qx=Math.max(s[0],Math.min(x,s[1])),qz=Math.max(s[2],Math.min(z,s[3])),dx=x-qx,dz=z-qz,d=Math.hypot(dx,dz);if(d<r){if(d>1e-4){x=qx+dx/d*r;z=qz+dz/d*r}else x=s[0]-r}}for(const[cx,cz,cr]of(py<-1&&py>-1e8||__bs?NONE:circAt(x,z))){const dx=x-cx,dz=z-cz,d=Math.hypot(dx,dz),m=cr+r;if(d<m&&d>1e-4){x=cx+dx/d*m;z=cz+dz/d*m}}const l=HW-1.5;return[Math.max(-l,Math.min(l,x)),Math.max(-l,Math.min(l,z))]};
+let CLM=.2;const RMP={};const hit=(x,z,r,py=0)=>{const __bs=window.QSEGSOL&&QSEGSOL();for(const s of (__bs||solids)){if(s.__ub)continue;if(s[6]&&py<-1e8||s[7]&&MAPK=='openlobby'&&OPEN_STATE.inCar&&openCurrentCar&&s===openCurrentCar.solid)continue;if(s[4]!==undefined&&py>=s[4]-CLM||s[5]!==undefined&&py>-1e8&&py+1.8<=s[5]+.2)continue;const qx=Math.max(s[0],Math.min(x,s[1])),qz=Math.max(s[2],Math.min(z,s[3])),dx=x-qx,dz=z-qz,d=Math.hypot(dx,dz);if(d<r){if(d>1e-4){x=qx+dx/d*r;z=qz+dz/d*r}else x=s[0]-r}}for(const[cx,cz,cr]of(py<-1&&py>-1e8||__bs?NONE:circAt(x,z))){const dx=x-cx,dz=z-cz,d=Math.hypot(dx,dz),m=cr+r;if(d<m&&d>1e-4){x=cx+dx/d*m;z=cz+dz/d*m}}const l=HW-1.5;return[Math.max(-l,Math.min(l,x)),Math.max(-l,Math.min(l,z))]};
 let SY=-1e9,RY0=null,RY1=0;const segHit=(x0,z0,x1,z1,ex,ez)=>{const dx=x1-x0,dz=z1-z0,sk=ex!==undefined;let best=2;const __bs=window.QSEGSOL&&QSEGSOL();
 for(const s of (__bs||solids)){if(s[6]&&SY<-1e8)continue;if(s[4]!==undefined&&SY>=s[4]-.2||s[5]!==undefined&&SY>-1e8&&SY+1.8<=s[5]+.2)continue;let a=0,b=1;if(sk&&ex>s[0]&&ex<s[1]&&ez>s[2]&&ez<s[3])continue;
  if(Math.abs(dx)<1e-9){if(x0<s[0]||x0>s[1])continue}else{let u=(s[0]-x0)/dx,v=(s[1]-x0)/dx;if(u>v){const w=u;u=v;v=w}if(u>a)a=u;if(v<b)b=v;if(a>b)continue}
@@ -2028,7 +2028,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='
 addEventListener('pagehide',leaveOnline);
 addEventListener('mousemove',e=>{if(mode=='play'){const ss2=S.sens*(K.Aim?Math.min(1,ZM[cw]*1.2):1);yaw-=e.movementX*.0025*ss2;pit=Math.max(.15,Math.min(1.1,pit+e.movementY*.002*ss2*(S.inv?-1:1)))}});
 function placeSnowFootprint(x,z,y,a){const ground=gnd(x,z,y);if(!FP.visible||Math.abs(y-ground)>.25||Math.abs(ground-hAt(x,z))>.2)return;const d=new THREE.Object3D();d.position.set(x,ground+.04,z);d.rotation.y=a;d.updateMatrix();FP.setMatrixAt(fi%160,d.matrix);fi++;FP.count=Math.min(160,fi);FP.instanceMatrix.needsUpdate=true}
-function update(dt){if(K.Aim&&!P.dead&&!aimFp){aimFp=1;fpPrev=fp;fp=true}else if((!K.Aim||P.dead)&&aimFp){aimFp=0;fp=fpPrev}if(MAPK=='openlobby'&&OPEN_STATE.inCar){P.mv=0;P.a=yaw+Math.PI;return}if(P.y==null){P.y=openLobbySurfaceHeight(P.x,P.z);P.vy=0;P.lad=null;P.air=0}if(P.dead)P.lad=null;if(P.lcd>0)P.lcd-=dt;const hh0=hAt(P.x,P.z);SY=P.y-hh0>(MAPK=='ruin'?.35:1.4)||P.y<hh0-1?P.y:-1e9;if(!P.lad){const G=gnd(P.x,P.z,P.y);if(K.Space&&!P.dead&&P.y<=G+.05&&P.vy<=0){P.vy=6.5;P.air=1}if(P.vy>0||P.y>G+.05){if(P.vy<=0&&!P.air&&P.y-G<.4)P.y=G;else{P.vy-=18*dt;P.y+=P.vy*dt;P.air=1}}if(P.y<=G){P.y=G;P.vy=0;P.air=0}}yaw+=((K.ArrowLeft?1:0)-(K.ArrowRight?1:0))*1.8*dt;const al=!(netGame&&P.dead),fw=al?(K.KeyW?1:0)-(K.KeyS?1:0):0,st=al?(K.KeyD?1:0)-(K.KeyA?1:0):0,sn=!!K.CapsLock,sy=Math.sin(yaw),cy=Math.cos(yaw);let dx=-sy*fw+cy*st,dz=-cy*fw-sy*st;P.mv=0;
+function update(dt){if(K.Aim&&!P.dead&&!aimFp){aimFp=1;fpPrev=fp;fp=true}else if((!K.Aim||P.dead)&&aimFp){aimFp=0;fp=fpPrev}if(MAPK=='openlobby'&&OPEN_STATE.inCar){P.mv=0;P.a=yaw+Math.PI;return}if(P.y==null){P.y=openLobbySurfaceHeight(P.x,P.z);P.vy=0;P.lad=null;P.air=0}if(P.dead)P.lad=null;if(P.lcd>0)P.lcd-=dt;const hh0=hAt(P.x,P.z);if(MAPK==='dropzone'&&typeof ISL!=='undefined'&&ISL.api){SY=P.y;CLM=.42}else{CLM=MAPK=='ruin'?.7:.2;SY=P.y-hh0>(MAPK=='ruin'?.35:1.4)||P.y<hh0-1?P.y:-1e9}if(!P.lad){const G=gnd(P.x,P.z,P.y);if(K.Space&&!P.dead&&P.y<=G+.05&&P.vy<=0){P.vy=6.5;P.air=1}if(P.vy>0||P.y>G+.05){if(P.vy<=0&&!P.air&&P.y-G<.4)P.y=G;else{P.vy-=18*dt;P.y+=P.vy*dt;P.air=1}}if(P.y<=G){P.y=G;P.vy=0;P.air=0}}yaw+=((K.ArrowLeft?1:0)-(K.ArrowRight?1:0))*1.8*dt;const al=!(netGame&&P.dead),fw=al?(K.KeyW?1:0)-(K.KeyS?1:0):0,st=al?(K.KeyD?1:0)-(K.KeyA?1:0):0,sn=!!K.CapsLock,sy=Math.sin(yaw),cy=Math.cos(yaw);let dx=-sy*fw+cy*st,dz=-cy*fw-sy*st;P.mv=0;
  if(!P.lad&&!P.dead&&!(P.lcd>0)&&(dx||dz)){const ml=Math.hypot(dx,dz);for(const ld of LAD){const gr=P.y<=ld.g+.6;if(!gr&&Math.abs(P.y-ld.top)>.3)continue;const px=gr?ld.cx:ld.tx,pz=gr?ld.cz:ld.tz;if(Math.hypot(P.x-px,P.z-pz)<(gr?1.5:1.1)&&(dx*ld.nx+dz*ld.nz)/ml*(gr?-1:1)>.45){P.lad=ld;P.x=ld.cx;P.z=ld.cz;P.vy=0;P.air=0;P.y=gr?ld.g+.1:ld.top-.1;break}}}
  if(P.lad){const ld=P.lad,up=(K.KeyW?1:0)-(K.KeyS?1:0);dx=dz=0;P.mv=up?1:0;P.a=Math.atan2(-ld.nx,-ld.nz);P.x=ld.cx;P.z=ld.cz;P.y+=up*3*dt;
   if(K.Space){P.lad=null;P.lcd=.5;P.vy=3;P.air=1;[P.x,P.z]=hit(ld.cx+ld.nx*.9,ld.cz+ld.nz*.9,.5)}
@@ -4803,7 +4803,7 @@ function siteFair(k,x,z){const y=H(x,z);pad(k,x,z,62,62,MT.tile,0,.14);
 const XN=['Westring','Lindenstraße','Bahnhofstraße','Neon-Allee','Goethestraße','Hafenstraße','Ostring'];
 const ZN=['Nordring','Parkstraße','Schillerstraße','Hauptstraße','Marktstraße','Kirchweg','Südring'];
 function streetSign(t){return txtSlot(t,'#ffffff','#111',{border:'#111',bw:7,size:64})}
-const SKR=[[-.5,6.8,-259,-239],[-.5,6.8,-103,-83],[-.5,6.8,53,73]];const SK=(x,z)=>SKR.some(r=>x>r[0]&&x<r[1]&&z>r[2]&&z<r[3]);
+const SKR=[[5.2,10.6,-249,-236],[5.2,10.6,-93,-80],[5.2,10.6,63,76]];const SK=(x,z)=>SKR.some(r=>x>r[0]&&x<r[1]&&z>r[2]&&z<r[3]);
 function cityWide(k){
  // Kreuzungen: eine durchgehende Asphaltfläche über die sich überlappenden Straßenstücke (verhindert Flackern)
  for(let i=0;i<7;i++)for(let j=0;j<7;j++){const ix=RX[i],iz=RZ[j],y=H(ix,iz)+.128;const r=SKR.find(r=>ix+5.3>r[0]&&ix-5.3<r[1]&&iz+5.3>r[2]&&iz-5.3<r[3]);if(!r){k.boxC(10.6,.02,10.6,MT.asph,ix,y,iz);continue}
@@ -4830,7 +4830,7 @@ function cityWide(k){
  let ai=0;for(let i=0;i<7;i++)for(let j=0;j<6;j+=2){const x=RX[i]+(i<3?-9:9),z=RZ[j]+R/2;if(i===0||i===6){const x2=RX[i]+(i?9:-9);if(freeAt(x2,z,4.5))billboard(k,x2,z,i?-Math.PI/2:Math.PI/2,ads[ai++%ads.length],7,2.8,2.6);continue}}
  for(let j=0;j<7;j+=6)for(let i=0;i<6;i++){const x=RX[i]+R/2,z=RZ[j]+(j?9:-9);if(freeAt(x,z,4.5))billboard(k,x,z,j?0:Math.PI,ads[ai++%ads.length],7,2.8,2.6)}
  // Alleebäume am Blockrand, wo Platz ist
- let tv=0;for(let K=0;K<6;K++)for(let D=0;D<6;D++){const S=bx(K),G=bz(D);for(const[ax,az]of[[1,0],[-1,0],[0,1],[0,-1]])for(let t=-20;t<=20;t+=13){const x=S+ax*31+(az?t:0),z=G+az*31+(ax?t:0);if(freeAt(x,z,1.6)){tree(k,x,z,.95+(tv%3)*.1,tv++)}}}
+ let tv=0;for(let K=0;K<6;K++)for(let D=0;D<6;D++){const S=bx(K),G=bz(D);for(const[ax,az]of[[1,0],[-1,0],[0,1],[0,-1]])for(let t=-20;t<=20;t+=13){const x=S+ax*31+(az?t:0),z=G+az*31+(ax?t:0);if(SKR.some(r=>x>r[0]-2.6&&x<r[1]+2.6&&z>r[2]-2.6&&z<r[3]+2.6))continue;if(freeAt(x,z,1.6)){tree(k,x,z,.95+(tv%3)*.1,tv++)}}}
  // Bushaltestellen
  const hs=txtSlot('H','#ffd600','#2e7d32',{size:96,border:'#2e7d32',bw:10});const names=['Rathaus','Marktplatz','Stadtpark','Kirmesplatz','Sportplatz','Neon Tower'];let ni=0;
  for(const[i,j]of[[1,1],[3,2],[5,3],[2,4],[4,5],[0,3]]){const x=RX[i]+6.4,z=RZ[j]+R/2;if(!freeAt(x,z,2.2))continue;const y=H(x,z);k.box(.1,2.5,3.6,MT.glass,x+1.4,y,z);k.boxC(1.8,.12,4,MT.metalD,x+.6,y+2.55,z);for(const s of[-1.8,1.8])k.box(.1,2.5,.1,MT.metalD,x-.3,y,z+s);k.box(.5,.45,3,MT.wood,x+1,y,z);
@@ -5486,13 +5486,20 @@ function ribbon(pts,w0,w1,h,m,g){// Querschnitt: oben w0 breit, unten w1 breit, 
   const quad=(p0,p1,p2,p3)=>pos.push(...p0,...p1,...p2,...p0,...p2,...p3);quad(A[0],B[0],B[1],A[1]);quad(A[1],B[1],B[2],A[2]);quad(A[3],B[3],B[0],A[0])}
  const ge=new THREE.BufferGeometry();ge.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));ge.computeVertexNormals();const uv=new Float32Array(pos.length/3*2);ge.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.add(new THREE.Mesh(ge,m))}
 async function buildTrack(){const N=PATH.N,CH=120;const boxG=new THREE.BoxGeometry(1,1,1);
+ // Hindernisse für Brückenpfeiler: alle Inselobjekte außer Gelände (Straßen, Zäune, Gebäude, Bäume …)
+ const OBS=[];try{ISL.api.group.updateMatrixWorld(true);ISL.api.group.traverse(o=>{if(!o.isMesh||!o.geometry||o.visible===false)return;const g=o.geometry;if(g.index&&g.attributes.position&&g.attributes.position.count===4225)return;if(!g.boundingBox)g.computeBoundingBox();const bb=g.boundingBox.clone().applyMatrix4(o.matrixWorld);if(bb.max.y-bb.min.y>400)return;OBS.push([o,bb])})}catch(e){}
+ const OG=new Map(),GC=48;for(const e of OBS){const bb=e[1];for(let i=Math.floor((bb.min.x-.1)/GC);i<=Math.floor((bb.max.x+.1)/GC);i++)for(let j=Math.floor((bb.min.z-.1)/GC);j<=Math.floor((bb.max.z+.1)/GC);j++){const k=i+','+j;let l=OG.get(k);if(!l)OG.set(k,l=[]);l.push(e)}}
+ const rc=new THREE.Raycaster(),DN=new THREE.Vector3(0,-1,0),O3=new THREE.Vector3();rc.camera=cam;
+ const NOB=[];const pillarFree=(x,z,top)=>{const gy=H(x,z);for(const[ox,oz]of[[0,0],[.95,.95],[-.95,.95],[.95,-.95],[-.95,-.95],[1.3,0],[-1.3,0],[0,1.3],[0,-1.3]]){const px=x+ox,pz=z+oz;const c=[];for(const[o,bb]of OG.get(Math.floor(px/GC)+','+Math.floor(pz/GC))||NOB)if(px>=bb.min.x-.05&&px<=bb.max.x+.05&&pz>=bb.min.z-.05&&pz<=bb.max.z+.05&&bb.min.y<top&&bb.max.y>gy+.03)c.push(o);if(!c.length)continue;O3.set(px,top,pz);rc.set(O3,DN);rc.far=top-gy+.5;const h=rc.intersectObjects(c,false);for(const q of h)if(q.point.y>H(px,pz)+.03)return false}return true};
+ TR.pSkip=0;
  for(let c0=0;c0<N;c0+=CH){const g=new THREE.Group();const pts=[];for(let i=c0;i<=Math.min(N,c0+CH);i++){const p=P_at(i);pts.push({x:p.x,y:p.y,z:p.z,ax:p.ax,az:p.az})}
   ribbon(pts,3.2,4.6,.55,MT.ball,g);
   for(const o of[-.72,.72]){const rp=pts.map(p=>({x:p.x+p.az*o,y:p.y+.32,z:p.z-p.ax*o,ax:p.ax,az:p.az}));ribbon(rp,.1,.14,.16,MT.rail,g)}
   for(let i=c0;i<Math.min(N,c0+CH);i+=1.1){const p=P_at(i);const m=new THREE.Mesh(boxG,MT.sleep);m.scale.set(2.5,.16,.26);m.position.set(p.x,p.y+.1,p.z);m.rotation.y=Math.atan2(p.ax,p.az);g.add(m)}
   // Brücken: wo das Gleis hoch über dem Gelände liegt
   for(let i=c0;i<Math.min(N,c0+CH);i+=1){const k=Math.floor(i)%N,dh=PATH.Y[k]-PATH.HT[k];if(dh<1.3)continue;const p=P_at(i);if(i%3===0){const m=new THREE.Mesh(boxG,MT.concD);m.scale.set(4.4,.5,3.2);m.position.set(p.x,p.y-.75,p.z);m.rotation.y=Math.atan2(p.ax,p.az);g.add(m)}
-   if(i%12===0){const top=p.y-1,bot=Math.min(PATH.HT[k],-1)-1;const m=new THREE.Mesh(boxG,MT.conc);m.scale.set(1.6,top-bot,1.6);m.position.set(p.x,(top+bot)/2,p.z);m.rotation.y=Math.atan2(p.ax,p.az);g.add(m)}
+   if(i%12===0){let pp=null;for(const d of[0,1,-1,2,-2,3,-3,4,-4,5,-5]){const ii=i+d,kk=((Math.floor(ii)%N)+N)%N;if(PATH.Y[kk]-PATH.HT[kk]<1.3)continue;const q=P_at(ii);if(pillarFree(q.x,q.z,q.y-1.05)){pp=q;break}}
+   if(!pp){TR.pSkip++}else{const top=pp.y-1,bot=Math.min(H(pp.x,pp.z),top-1)-1.2;const m=new THREE.Mesh(boxG,MT.conc);m.scale.set(1.6,top-bot,1.6);m.position.set(pp.x,(top+bot)/2,pp.z);m.rotation.y=Math.atan2(pp.ax,pp.az);g.add(m);(TR.pcol=TR.pcol||[]).push([pp.x-.85,pp.x+.85,pp.z-.85,pp.z+.85,top,bot])}}
    if(i%2===0)for(const o of[-2.15,2.15]){const m=new THREE.Mesh(boxG,MT.steel);m.scale.set(.06,1,.06);m.position.set(p.x+p.az*o,p.y+.3,p.z-p.ax*o);g.add(m)}}
   for(let i=c0;i<Math.min(N,c0+CH);i++){const k=i%N;if(PATH.Y[k]-PATH.HT[k]<1.3||PATH.Y[(k+1)%N]-PATH.HT[(k+1)%N]<1.3)continue;const a=P_at(i),b=P_at(i+1);for(const o of[-2.15,2.15]){const pa=[a.x+a.az*o,a.y+.8,a.z-a.ax*o],pb=[b.x+b.az*o,b.y+.8,b.z-b.ax*o];const m=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,1.02,5),MT.steel);m.position.set((pa[0]+pb[0])/2,(pa[1]+pb[1])/2,(pa[2]+pb[2])/2);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(pb[0]-pa[0],pb[1]-pa[1],pb[2]-pa[2]).normalize());g.add(m)}}
   const mg=mergeGroup(g);const mid=P_at(c0+CH/2);mg.userData.c=[mid.x,mid.z];TR.chunks.push(mg);TR.g.add(mg);await yieldT()}}
@@ -5560,7 +5567,7 @@ function moveLoot(){for(let i=TL.length-1;i>=0;i--){const o=TL[i];if(!LT.include
 
 /* ---------- Aufbau + Laufzeit ---------- */
 let ready=false;
-async function build(){if(TR.built||!ISL.ready)return;TR.built=true;const t0=performance.now();try{await planPath();const t1=performance.now();await buildTrack();const t2=performance.now();const cols=[];const[sA,sB]=buildStations(cols);SCH=schedule(sA,sB);window.__trT=[t1-t0,t2-t1,performance.now()-t2];
+async function build(){if(TR.built||!ISL.ready)return;TR.built=true;const t0=performance.now();try{await planPath();const t1=performance.now();await buildTrack();const t2=performance.now();const cols=[];const[sA,sB]=buildStations(cols);SCH=schedule(sA,sB);window.__trT=[t1-t0,t2-t1,performance.now()-t2];window.__TRP=TR;
  CARS.forEach((c,i)=>{c.mesh=car(c.t,CAR[i]);c.mesh.traverse(o=>o.matrixAutoUpdate=true);TR.g.add(c.mesh)});ISL.api.group.add(TR.g);try{MP.dropzone.s.push(...cols)}catch(e){}ISL.last=null;TRAIN.update(.016);ready=true;
  window.QTRAIN={path:(()=>{const o=[];for(let i=0;i<PATH.N;i+=6)o.push([PATH.X[i],PATH.Z[i]]);return o})(),len:PATH.N,ms:Math.round(performance.now()-t0),stations:TR.stations,cars:CARS,tp:(i=1)=>{const c=CARS[i];P.x=c.x;P.z=c.z;P.y=c.floor;P.vy=0}};console.log('Inselbahn gebaut',{len:PATH.N,ms:window.QTRAIN.ms})}catch(e){console.warn('Inselbahn',e)}}
 let tick=0,horn=0;
@@ -5601,12 +5608,38 @@ function mergeGroup(g){g.updateMatrixWorld(true);const by=new Map();g.traverse(o
  g.traverse(o=>{if(o.isMesh)o.geometry.dispose()});return out}
 function cutTerrain(r){const[x0,x1,z0,z1]=r;let n=0;ISL.api.group.traverse(o=>{if(!o.isMesh||!o.geometry||!o.geometry.index)return;const g=o.geometry;if(g.attributes.position.count!==4225)return;if(!g.boundingBox)g.computeBoundingBox();const b=g.boundingBox;if(b.max.x<x0||b.min.x>x1||b.max.z<z0||b.min.z>z1)return;
  const p=g.attributes.position,I=g.index.array,o2=[];for(let i=0;i<I.length;i+=3){const a=I[i],c=I[i+1],d=I[i+2];const mx=(p.getX(a)+p.getX(c)+p.getX(d))/3,mz=(p.getZ(a)+p.getZ(c)+p.getZ(d))/3;if(mx>x0&&mx<x1&&mz>z0&&mz<z1){n++;continue}o2.push(a,c,d)}g.setIndex(o2)});return n}
-const holeOf=zc=>{const g=v=>-1536+6*Math.floor((v+1536)/6);return[0,6,g(zc+3),g(zc+12)+6]};
-const STAIR=zc=>[1.8,4.8,zc+3,zc+12];
+const holeOf=zc=>{const g=v=>-1536+6*Math.floor((v+1536)/6),O=STAIR(zc);return[g(O[0]),g(O[1]-.01)+6,g(O[2]),g(O[3]-.01)+6]};
+const STAIR=zc=>[6.0,9.2,zc+9,zc+18];const SXC=7.6;let YS=0;
 
+/* Gehweg-Platte des Grundstücks über der Treppe öffnen (Optik + Kollision) */
+function cutSlab(O){const[x0,x1,z0,z1]=O;const v=new THREE.Vector3(),vs=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()];const add=[];
+ ISL.api.group.updateMatrixWorld(true);ISL.api.group.traverse(o=>{if(!o.isMesh||!o.geometry||o.isInstancedMesh)return;const g=o.geometry,p=g.attributes.position,uv=g.attributes.uv;if(!p)return;
+  const idx=g.index?g.index.array:null,nT=(idx?idx.length:p.count)/3;let keep=null,chg=false;
+  for(let t=0;t<nT;t++){const ia=[0,1,2].map(k=>idx?idx[t*3+k]:t*3+k);for(let k=0;k<3;k++)vs[k].fromBufferAttribute(p,ia[k]).applyMatrix4(o.matrixWorld);
+   const y=vs[0].y;if(Math.abs(vs[1].y-y)>.005||Math.abs(vs[2].y-y)>.005||Math.abs(y-YS)>.06){if(keep)keep.push(...ia);continue}
+   const mnx=Math.min(vs[0].x,vs[1].x,vs[2].x),mxx=Math.max(vs[0].x,vs[1].x,vs[2].x),mnz=Math.min(vs[0].z,vs[1].z,vs[2].z),mxz=Math.max(vs[0].z,vs[1].z,vs[2].z);
+   if(mnx>x0+.01||mxx<x1-.01||mnz>z0+.01||mxz<z1-.01){if(keep)keep.push(...ia);continue}
+   // Dreieck deckt die Öffnung ab: entfernen und Rechteck mit Loch neu bauen
+   if(!keep){keep=[];for(let q=0;q<t;q++)for(let k=0;k<3;k++)keep.push(idx?idx[q*3+k]:q*3+k)}chg=true;
+   let mi=0;if(Array.isArray(o.material)){const gr=g.groups.find(G=>t*3>=G.start&&t*3<G.start+G.count);mi=gr?gr.materialIndex:0}
+   let fit=null;if(uv){const U=ia.map(i=>[uv.getX(i),uv.getY(i)]);const M=[[vs[0].x,vs[0].z,1],[vs[1].x,vs[1].z,1],[vs[2].x,vs[2].z,1]];const det=m=>m[0][0]*(m[1][1]*m[2][2]-m[1][2]*m[2][1])-m[0][1]*(m[1][0]*m[2][2]-m[1][2]*m[2][0])+m[0][2]*(m[1][0]*m[2][1]-m[1][1]*m[2][0]);const D=det(M);if(Math.abs(D)>1e-6){const sol=c=>[0,1,2].map(j=>{const m=M.map((r,i)=>r.map((x,k)=>k===j?U[i][c]:x));return det(m)/D});fit=[sol(0),sol(1)]}}
+   add.push({o,mi,y,tri:[[vs[0].x,vs[0].z],[vs[1].x,vs[1].z],[vs[2].x,vs[2].z]],fit})}
+  if(chg){if(!g.index){const a=[];for(let i=0;i<p.count;i++)a.push(i);}g.setIndex(keep);if(g.groups&&g.groups.length&&Array.isArray(o.material)){}}});
+ // Ersatzflächen: jedes entfernte Dreieck minus Öffnung (Polygon-Clipping gegen 4 Halbebenen, außen bleibt)
+ const clip=(poly,f)=>{const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],ia=f(a)>=0,ib=f(b)>=0;if(ia)out.push(a);if(ia!==ib){const t=f(a)/(f(a)-f(b));out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}}return out};
+ for(const A of add){const pieces=[];let rest=A.tri;for(const f of[p=>x0-p[0],p=>p[0]-x1,p=>z0-p[1],p=>p[1]-z1]){const outP=clip(rest,f);if(outP.length>=3)pieces.push(outP);rest=clip(rest,p=>-f(p));if(rest.length<3)break}
+  const pos=[],uvs=[];for(const pc of pieces)for(let i=1;i<pc.length-1;i++)for(const q of[pc[0],pc[i+1],pc[i]]){pos.push(q[0],A.y,q[1]);if(A.fit)uvs.push(A.fit[0][0]*q[0]+A.fit[0][1]*q[1]+A.fit[0][2],A.fit[1][0]*q[0]+A.fit[1][1]*q[1]+A.fit[1][2]);else uvs.push(0,0)}
+  if(!pos.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.computeVertexNormals();
+  const n=g.attributes.normal;let up=0;for(let i=0;i<n.count;i++)up+=n.getY(i);if(up<0){const P2=g.attributes.position.array;for(let i=0;i<P2.length;i+=9){for(let k=0;k<3;k++){const t=P2[i+3+k];P2[i+3+k]=P2[i+6+k];P2[i+6+k]=t}}g.computeVertexNormals()}
+  const m=new THREE.Mesh(g,Array.isArray(A.o.material)?A.o.material[A.mi]:A.o.material);m.receiveShadow=true;SURF.add(m)}
+ return add.length}
+// Kollision: Grundstücks-Platte über der Öffnung aufteilen (Liste wird beim Kartenwechsel neu kopiert → regelmäßig prüfen)
+function splitSolids(list){if(!list)return;for(const s of ST){const[x0,x1,z0,z1]=STAIR(s.z);for(let i=list.length-1;i>=0;i--){const q=list[i];if(q.__ub||q[4]===undefined||Math.abs(q[4]-YS)>.08)continue;if(!(q[0]<=x0+.01&&q[1]>=x1-.01&&q[2]<=z0+.01&&q[3]>=z1-.01))continue;
+  const rest=q.slice(4),mk=(a,b,c,d)=>{const n=[a,b,c,d,...rest];n.__ub=1;return n};const parts=[];if(x0>q[0])parts.push(mk(q[0],x0,q[2],q[3]));if(q[1]>x1)parts.push(mk(x1,q[1],q[2],q[3]));if(z0>q[2])parts.push(mk(x0,x1,q[2],z0));if(q[3]>z1)parts.push(mk(x0,x1,z1,q[3]));list.splice(i,1,...parts)}}}
+let splitT=0;
 /* ---------- Bau ---------- */
 const ROOT=new THREE.Group();ROOT.name='ubahn';const SURF=new THREE.Group();const STAIRS=[];
-async function build(){const yieldT=()=>new Promise(r=>setTimeout(r,0));W0=H(0,-100);YP=W0-6.5;YT=YP-1.1;const CH=YP+4.6;let cut=0;
+async function build(){const yieldT=()=>new Promise(r=>setTimeout(r,0));W0=H(0,-100);YS=W0+.18;YP=W0-6.5;YT=YP-1.1;const CH=YP+4.6;let cut=0;
  KG=new THREE.Group();
  // Tunnel zwischen den Stationen
  const segs=[];for(let i=0;i<ST.length-1;i++)segs.push([ST[i].z+HL+.4,ST[i+1].z-HL-.4]);
@@ -5628,29 +5661,29 @@ async function build(){const yieldT=()=>new Promise(r=>setTimeout(r,0));W0=H(0,-
   const O=STAIR(zc);bb(-FX-.4,CH,z0-.4,O[0],W0-.3,z1+.4,MT.concD);bb(O[1],CH,z0-.4,FX+.4,W0-.3,z1+.4,MT.concD);bb(O[0],CH,z0-.4,O[1],W0-.3,O[2],MT.concD);bb(O[0],CH,O[3],O[1],W0-.3,z1+.4,MT.concD);
   for(let z=z0+4;z<z1;z+=8)for(const x of[-5.5,5.5])bb(x-.12,CH-.12,z-1.5,x+.12,CH-.02,z+1.5,MT.lamp);
   // Treppe von der Straße
-  const sh=(W0-YP)/11,L=O[3]-O[2];for(let i=0;i<11;i++){const top=W0-(i+1)*sh,za=O[3]-(i+1)*(L/11);bb(O[0],YP-.2,za,O[1],top,za+L/11,MT.conc);bb(O[0],top-.01,za,O[1],top+.015,za+.08,MT.yel)}
-  STAIRS.push({h:[O[0],O[1],O[2],O[3]],uz:-1,y0:W0,L,sh,yT:W0,yB:YP});
-  bb(1.4,YP,O[2],1.8,W0-.3,O[3],MT.tile,CU);bb(4.8,YP,O[2],5.2,W0-.3,O[3],MT.tile,CU);
-  for(const x of[1.85,4.75]){const a=[x,W0+.9,O[3]],b=[x,YP+.9,O[2]];const c=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,Math.hypot(b[1]-a[1],b[2]-a[2]),6),MT.steel);c.position.set(x,(a[1]+b[1])/2,(a[2]+b[2])/2);c.rotation.x=-Math.atan2(a[1]-b[1],a[2]-b[2])+Math.PI/2;KG.add(c)}
+  const sh=(YS-YP)/11,L=O[3]-O[2];for(let i=0;i<11;i++){const top=YS-(i+1)*sh,za=O[3]-(i+1)*(L/11);bb(O[0],YP-.2,za,O[1],top,za+L/11,MT.conc);bb(O[0],top-.01,za,O[1],top+.015,za+.08,MT.yel)}
+  STAIRS.push({h:[O[0],O[1],O[2],O[3]],uz:-1,y0:YS,L,sh,yT:YS,yB:YP});
+  bb(O[0]-.4,YP,O[2],O[0],W0-.3,O[3],MT.tile,CU);bb(O[1],YP,O[2],FX+.05,W0-.3,O[3],MT.tile,CU);
+  for(const x of[O[0]+.05,O[1]-.05]){const a=[x,YS+.9,O[3]],b=[x,YP+.9,O[2]];const c=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,Math.hypot(b[1]-a[1],b[2]-a[2]),6),MT.steel);c.position.set(x,(a[1]+b[1])/2,(a[2]+b[2])/2);c.rotation.x=-Math.atan2(a[1]-b[1],a[2]-b[2])+Math.PI/2;KG.add(c)}
   // Bahnsteig-Ausstattung: Namensschilder, Bänke, Uhr, Plakate, Linienplan
   const nameM=lab(s.n.toUpperCase(),'U1 · Neon Heights','#1f5fb0','#fff');
-  for(const sd of[-1,1])for(const z of[zc-14,zc+14]){add(new THREE.PlaneGeometry(5,1.25),nameM,sd*(FX-.07),YP+2.9,z,sd<0?Math.PI/2:-Math.PI/2)}
-  for(const sd of[-1,1])for(const z of[zc-8,zc+8,zc-18]){bb(sd*7.6,YP,z-1.2,sd*8.2,YP+.45,z+1.2,MT.wood);bb(sd*8.5,YP+.45,z-1.2,sd*8.6,YP+.9,z+1.2,MT.wood)}
+  for(const sd of[-1,1])for(const z of[zc-14,sd>0?zc+21:zc+14]){add(new THREE.PlaneGeometry(5,1.25),nameM,sd*(FX-.07),YP+2.9,z,sd<0?Math.PI/2:-Math.PI/2)}
+  for(const sd of[-1,1])for(const z of(sd>0?[zc-8,zc+3,zc-18]:[zc-8,zc+8,zc-18])){bb(sd*7.6,YP,z-1.2,sd*8.2,YP+.45,z+1.2,MT.wood);bb(sd*8.5,YP+.45,z-1.2,sd*8.6,YP+.9,z+1.2,MT.wood)}
   const lineM=lab('U1  Parkstraße ─ Hauptstraße ─ Kirchweg','Takt: alle 60 Sekunden','#f4f4f0','#1f5fb0',1024,256,52);for(const sd of[-1,1])add(new THREE.PlaneGeometry(4.4,1.1),lineM,sd*(FX-.07),YP+1.6,zc,sd<0?Math.PI/2:-Math.PI/2);
   const ads=[['SNOWFIELD COLA','Eiskalt erfrischend','#c62828'],['NEON BANK','Seit 1987','#0d47a1'],['Pizza Bella','2 für 1','#2e7d32'],['Zoo Neon Heights','Jetzt neu: Pinguine!','#ef6c00']];
   for(const sd of[-1,1]){const a=ads[(ST.indexOf(s)+(sd>0?1:0))%4];add(new THREE.PlaneGeometry(4,2),lab(a[0],a[1],a[2],'#fff'),sd*(FX-.07),YP+2,zc+20*(sd>0?-1:1)*.0+(sd>0?-20:20),sd<0?Math.PI/2:-Math.PI/2)}
   for(const z of[zc-10,zc+10]){bb(-.08,CH-1.1,z-.5,.08,CH-.4,z+.5,MT.blk);add(new THREE.PlaneGeometry(.9,.5),lab('U1 ↔ 0:'+(z<zc?'42':'18'),'','#050a0e','#ffb000',512,256,120),0,CH-.75,z,Math.PI/2);add(new THREE.PlaneGeometry(.9,.5),lab('U1 ↔ 0:'+(z<zc?'42':'18'),'','#050a0e','#ffb000',512,256,120),0,CH-.75,z,-Math.PI/2)}
   // Oberfläche: Loch, Abdeckplatten, Geländer, U-Schild, Glasdach
-  const HO=holeOf(zc);cut+=cutTerrain(HO);const ws=H(-3,zc);
-  const plate=(a,b,c,d)=>{if(b-a>.01&&d-c>.01){const o=new THREE.Mesh(new THREE.BoxGeometry(b-a,.4,d-c),MT.sConc);o.position.set((a+b)/2,W0-.18,(c+d)/2);SURF.add(o)}};
+  const HO=holeOf(zc);cut+=cutTerrain(HO);try{window.__ubSlab=(window.__ubSlab||0)+cutSlab(O)}catch(e){console.warn('U-Bahn Platte',e)};try{ISL.api.group.traverse(o=>{if(!o.isMesh||!o.geometry||o.geometry.attributes.position.count!==4)return;if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();const bb=o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);if(bb.max.y>YS+.4||bb.min.y<W0-.2)return;if(bb.max.x>O[0]&&bb.min.x<O[1]&&bb.max.z>O[2]&&bb.min.z<O[3])o.visible=false})}catch(e){}const ws=H(-3,zc);
+  const plate=(a,b,c,d)=>{if(b-a>.01&&d-c>.01){const o=new THREE.Mesh(new THREE.BoxGeometry(b-a,.4,d-c),MT.sConc);o.position.set((a+b)/2,YS-.22,(c+d)/2);SURF.add(o)}};
   plate(HO[0],O[0],HO[2],HO[3]);plate(O[1],HO[1],HO[2],HO[3]);plate(O[0],O[1],HO[2],O[2]);plate(O[0],O[1],O[3],HO[3]);
-  for(const x of[1.7,4.9]){for(let z=O[2];z<=O[3];z+=1.5){const p=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,1.1,6),MT.sRail);p.position.set(x,W0+.55,z);SURF.add(p)}const r=new THREE.Mesh(new THREE.BoxGeometry(.06,.06,O[3]-O[2]),MT.sRail);r.position.set(x,W0+1.1,(O[2]+O[3])/2);SURF.add(r);CS.push([x-.12,x+.12,O[2],O[3],W0+1.1,W0-.5])}
-  {const r=new THREE.Mesh(new THREE.BoxGeometry(3.2,.06,.06),MT.sRail);r.position.set(3.3,W0+1.1,O[2]);SURF.add(r);CS.push([1.7,4.9,O[2]-.12,O[2]+.12,W0+1.1,W0-.5])}
-  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,3.6,8),MT.sRail);pole.position.set(5.4,W0+1.8,O[3]+.8);SURF.add(pole);CS.push([5.25,5.55,O[3]+.65,O[3]+.95,W0+3.6,W0-.5]);
-  const uM=lab('U','','#1f5fb0','#fff',256,256,190);for(const ry of[0,Math.PI/2,Math.PI,-Math.PI/2]){const u=new THREE.Mesh(new THREE.PlaneGeometry(.9,.9),uM);u.position.set(5.4+Math.sin(ry)*.46,W0+3.4,O[3]+.8+Math.cos(ry)*.46);u.rotation.y=ry;SURF.add(u)}
-  const box=new THREE.Mesh(new THREE.BoxGeometry(.9,.9,.9),MT.sBlue);box.position.set(5.4,W0+3.4,O[3]+.8);SURF.add(box);
-  const nM=lab(s.n,'U-Bahn','#1f5fb0','#fff',512,128,52);const nm=new THREE.Mesh(new THREE.PlaneGeometry(2,.5),nM);nm.position.set(5.4,W0+2.6,O[3]+.86);SURF.add(nm);const nm2=nm.clone();nm2.rotation.y=Math.PI;nm2.position.z=O[3]+.74;SURF.add(nm2);
-  const gr=new THREE.Mesh(new THREE.BoxGeometry(3.6,.08,9.6),MT.glass);gr.position.set(3.3,W0+2.9,(O[2]+O[3])/2);SURF.add(gr);for(const x of[1.7,4.9])for(const z of[O[2],O[3]]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,2.9,6),MT.sRail);p.position.set(x,W0+1.45,z);SURF.add(p)}}
+  for(const x of[O[0]-.1,O[1]+.1]){for(let z=O[2];z<=O[3];z+=1.5){const p=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,1.1,6),MT.sRail);p.position.set(x,YS+.55,z);SURF.add(p)}const r=new THREE.Mesh(new THREE.BoxGeometry(.06,.06,O[3]-O[2]),MT.sRail);r.position.set(x,YS+1.1,(O[2]+O[3])/2);SURF.add(r);CS.push([x-.12,x+.12,O[2],O[3],YS+1.1,W0-.5])}
+  {const r=new THREE.Mesh(new THREE.BoxGeometry(O[1]-O[0]+.2,.06,.06),MT.sRail);r.position.set(SXC,YS+1.1,O[2]);SURF.add(r);CS.push([O[0]-.1,O[1]+.1,O[2]-.12,O[2]+.12,YS+1.1,W0-.5])}
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,3.6,8),MT.sRail);pole.position.set(O[1]+.6,YS+1.8,O[3]+.8);SURF.add(pole);CS.push([O[1]+.45,O[1]+.75,O[3]+.65,O[3]+.95,YS+3.6,W0-.5]);
+  const uM=lab('U','','#1f5fb0','#fff',256,256,190);for(const ry of[0,Math.PI/2,Math.PI,-Math.PI/2]){const u=new THREE.Mesh(new THREE.PlaneGeometry(.9,.9),uM);u.position.set(O[1]+.6+Math.sin(ry)*.46,YS+3.4,O[3]+.8+Math.cos(ry)*.46);u.rotation.y=ry;SURF.add(u)}
+  const box=new THREE.Mesh(new THREE.BoxGeometry(.9,.9,.9),MT.sBlue);box.position.set(O[1]+.6,YS+3.4,O[3]+.8);SURF.add(box);
+  const nM=lab(s.n,'U-Bahn','#1f5fb0','#fff',512,128,52);const nm=new THREE.Mesh(new THREE.PlaneGeometry(2,.5),nM);nm.position.set(O[1]+.6,YS+2.6,O[3]+.86);SURF.add(nm);const nm2=nm.clone();nm2.rotation.y=Math.PI;nm2.position.z=O[3]+.74;SURF.add(nm2);
+  const gr=new THREE.Mesh(new THREE.BoxGeometry(3.6,.08,9.6),MT.glass);gr.position.set(SXC,YS+2.9,(O[2]+O[3])/2);SURF.add(gr);for(const x of[O[0]-.1,O[1]+.1])for(const z of[O[2],O[3]]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,2.9,6),MT.sRail);p.position.set(x,YS+1.45,z);SURF.add(p)}}
  // Außenhülle (Fels) um alles
  bb(-FX-4.5,YT-.6,FZ0-1,-FX-.4,W0-.3,FZ1+1,MT.concD);bb(FX+.4,YT-.6,FZ0-1,FX+4.5,W0-.3,FZ1+1,MT.concD);
  const m=mergeGroup(KG);ROOT.add(m);const ms=mergeGroup(SURF);SURF.clear();SURF.add(ms);return cut}
@@ -5686,14 +5719,14 @@ function spawnLoot(){const BX2=window.QBRX;if(!BX2)return;LL.forEach(l=>{try{BX2
 const bi=setInterval(()=>{if(!ISL.ready||!ISL.api)return;clearInterval(bi);setTimeout(async()=>{try{const __t=performance.now();const cut=await build();window.__ubT=performance.now()-__t;CARS.forEach((c,i)=>{c.mesh=carMesh(i===0);ROOT.add(c.mesh)});ISL.api.group.add(ROOT);ISL.api.group.add(SURF);try{MP.dropzone.s.push(...CS)}catch(e){}ISL.last=null;ready=true;METRO.update(.016);
  window.QUBAHN={cut,W0,YP,YT,cu:CU.length,tp:(i=1,onTrain)=>{P.x=onTrain?0:-5;P.z=onTrain?CARS[0].z:ST[i].z;P.y=YP+.06;P.vy=0;try{QUG_UPDATE&&QUG_UPDATE()}catch(e){}}};console.log('U-Bahn gebaut',window.QUBAHN)}catch(e){console.warn('U-Bahn',e)}},2500)},700);
 let dong=0,lastStop=null;
-QPRE_L.push(dt=>{if(!ready)return;const on=MAPK==='dropzone';METRO.on=on;const cx=cam.position.x,cz=cam.position.z,cy=cam.position.y;ROOT.visible=on&&Math.abs(cx)<60&&cz>FZ0-60&&cz<FZ1+60&&(cy<W0-.5||ST.some(q=>Math.hypot(cx-3.3,cz-q.z-8)<22&&cy<W0+10));SURF.visible=on&&Math.hypot(cx,cz+100)<600;if(!on)return;
+QPRE_L.push(dt=>{if(!ready)return;const on=MAPK==='dropzone';if(on&&performance.now()>splitT){splitT=performance.now()+1500;try{splitSolids(solids);if(typeof MP!=='undefined'&&MP.dropzone)splitSolids(MP.dropzone.s)}catch(e){}}METRO.on=on;const cx=cam.position.x,cz=cam.position.z,cy=cam.position.y;ROOT.visible=on&&Math.abs(cx)<60&&cz>FZ0-60&&cz<FZ1+60&&(cy<W0-.5||ST.some(q=>Math.hypot(cx-SXC,cz-q.z-13.5)<40&&cy<W0+14));SURF.visible=on&&Math.hypot(cx,cz+100)<600;if(!on)return;
  try{if(window.QBRX&&QBRX.live()&&lootKey!==brFlightStartAt){lootKey=brFlightStartAt;spawnLoot()}}catch(e){}
  // Ansage + Türgong, wenn der Zug hält
  const under=P.y!=null&&inFoot(P.x,P.z)&&P.y<W0-1.2;if(METRO.stop!==undefined&&METRO.stop!==lastStop&&under){const s=ST.find(q=>q.z===METRO.stop);if(s&&Math.abs(P.z-s.z)<60){try{snd(880,.18,.1,'sine');setTimeout(()=>snd(660,.25,.1,'sine'),220);say('🚇 U1 · '+s.n,2)}catch(e){}}}lastStop=METRO.stop;
  if(under){dong-=dt;if(Math.abs(METRO.v)>6&&dong<=0&&Math.abs(P.z-CARS[0].z)<70){dong=1.2;try{snd(70,.3,.06,'sawtooth')}catch(e){}}}});
 QHUD_L.push(()=>{if(!ready||MAPK!=='dropzone'||mode!=='play')return;const r=window.QRIDING&&QRIDING();X.save();X.textAlign='center';X.font='bold 10px monospace';
  if(r&&r.c&&CARS.includes(r.c)){const nx=ST.reduce((b,s)=>Math.abs(s.z-CARS[0].z)<Math.abs(b.z-CARS[0].z)?s:b);X.fillStyle='#000a';X.fillRect(220,62,200,16);X.fillStyle='#7fd0ff';X.fillText('🚇 U1 · '+(Math.abs(METRO.v)<.5?'Halt: '+nx.n:Math.round(Math.abs(METRO.v)*3.6)+' km/h'),320,74)}
- else if(P.y!=null&&P.y>W0-1.2)for(const s of ST){const O=STAIR(s.z),x=5.4,z=O[3]+.8,d=Math.hypot(P.x-x,P.z-z);if(d>140||d<4)continue;const q=proj(x,W0+4.3,z);if(!q)continue;X.lineWidth=3;X.strokeStyle='#000';X.strokeText('🚇 U '+s.n+' · '+Math.round(d)+' m',q[0],q[1]);X.fillStyle='#7fd0ff';X.fillText('🚇 U '+s.n+' · '+Math.round(d)+' m',q[0],q[1])}X.restore()});
+ else if(P.y!=null&&P.y>W0-1.2)for(const s of ST){const O=STAIR(s.z),x=O[1]+.6,z=O[3]+.8,d=Math.hypot(P.x-x,P.z-z);if(d>140||d<4)continue;const q=proj(x,YS+4.3,z);if(!q)continue;X.lineWidth=3;X.strokeStyle='#000';X.strokeText('🚇 U '+s.n+' · '+Math.round(d)+' m',q[0],q[1]);X.fillStyle='#7fd0ff';X.fillText('🚇 U '+s.n+' · '+Math.round(d)+' m',q[0],q[1])}X.restore()});
 })();
 
 }catch(__e){console.error("Modul feat_w.js",__e);(window.__bootErrs=window.__bootErrs||[]).push("Modul feat_w.js: "+(__e&&__e.message))}
@@ -5782,6 +5815,7 @@ const css=`
 .m2-tab.on{color:#fff!important;background:#13284a!important;border-color:#2a4570!important}
 .m2-tab:focus-visible{outline:2px solid #f2c14e}
 .m2-tnw{position:relative}.m2-ndot{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#f2c14e;box-shadow:0 0 0 2px #08111f}
+.m2-only>.m2-side{display:none!important}.m2-only>.m2-main{grid-column:1/-1}.m2-nw ul{margin:0;padding-left:20px;color:#c3d2e8;line-height:1.5;max-width:75ch}.m2-nw li{margin:3px 0}
 .m2-news{overflow-y:auto;-webkit-overflow-scrolling:touch}
 .m2-nw{border:1px solid #20365a;background:#0c1830;border-radius:14px;padding:14px 16px;margin-top:12px}.m2-nw.hot{border-color:#f2c14e66;background:linear-gradient(180deg,#14223d,#0c1830)}
 .m2-nwt{display:flex;align-items:center;gap:8px;margin-bottom:6px}.m2-nwt small{color:#8aa2c2;font-size:12px}
@@ -5863,16 +5897,17 @@ function feed(){const m=sel;return`<div class="m2-feed" style="background-image:
  <div class="m2-hud"><span class="m2-live"><i></i>LIVE</span><span id="m2co">N 52.${(Math.random()*1e4|0)} · O 13.${(Math.random()*1e4|0)}</span></div>
  ${window.QEVT_HTML&&QEVT_HTML()?`<div style="position:absolute;left:14px;right:14px;top:44px;z-index:3">${QEVT_HTML()}</div>`:''}<div class="m2-copy"><span class="m2-tag">${esc(m.tag)}</span><div class="m2-title">${esc(m.n)}</div><div class="m2-desc">${esc(m.d)}</div><div class="m2-cta"><button class="m2-go" onclick="QQUICK('${m.k}')">⚡ Schnellspiel</button><button class="m2-sec" onclick="${m.go}">${esc(m.lbl)}</button><button class="m2-sec" onclick="joinS()">Mit Code beitreten</button><button class="m2-sec" onclick="QSPEC_SCREEN()">👁 Zuschauen</button></div></div></div>
  <div class="m2-rail" role="tablist">${MODES.map(x=>`<button role="tab" aria-selected="${x===m}" class="m2-mode ${x===m?'on':''}" style="background-image:url('${IMG[x.img]||''}')" onclick="mm2Sel('${x.k}')"><b>${esc(x.n)}</b><small>${esc(x.s)}</small></button>`).join('')}</div>`}
-const NEWSV=1;window.QNEWS_BADGE=()=>(S.newsSeen|0)<NEWSV;
+const NEWSV=2;window.QNEWS_BADGE=()=>(S.newsSeen|0)<NEWSV;
 function newsHtml(){if((S.newsSeen|0)<NEWSV){S.newsSeen=NEWSV;try{save()}catch(e){}setTimeout(()=>{const d=document.getElementById('m2nd');if(d)d.remove()},50)}
 return`<div class="m2-panel m2-news"><h2>Neuigkeiten</h2><p>Was es Neues bei SNOWFIELD gibt</p>
-<article class="m2-nw hot"><div class="m2-nwt"><span class="m2-nwb">Neu</span><small>22. Dezember 2026</small></div><h3>SNOWFIELD gibt es jetzt auf dem iPhone</h3><p>SNOWFIELD läuft schon als eigene App auf dem iPhone. Im App Store ist sie aber noch nicht verfügbar. Sobald sie dort erscheint, erfahrt ihr es hier.</p><video class="m2-nwv" src="news/iphone.mp4?v=2" poster="news/iphone.jpg" controls playsinline preload="metadata"></video></article>
+<article class="m2-nw hot"><div class="m2-nwt"><span class="m2-nwb">Neu</span><small>22. Dezember 2026</small></div><h3>Update: Gebäude offen, U-Bahn und Zugbrücke repariert</h3><ul><li>Alle Grundstücke in Neon Heights sind wieder frei begehbar. Die unsichtbaren Wände sind weg, und ihr kommt in die Gebäude hinein.</li><li>Die U-Bahn-Eingänge liegen jetzt auf dem Gehweg statt mitten auf der Straße.</li><li>Die Stützen der Zugbrücke stehen nicht mehr in Straßen, Häusern und anderen Objekten.</li><li>Zebrastreifen und Linien auf den Kreuzungen flackern nicht mehr.</li><li>Die iPhone- und die Android-App können neue Spielversionen jetzt selbst laden.</li></ul></article>
+<article class="m2-nw"><div class="m2-nwt"><small>22. Dezember 2026</small></div><h3>SNOWFIELD gibt es jetzt auf dem iPhone</h3><p>SNOWFIELD läuft schon als eigene App auf dem iPhone. Im App Store ist sie aber noch nicht verfügbar. Sobald sie dort erscheint, erfahrt ihr es hier.</p><video class="m2-nwv" src="news/iphone.mp4?v=2" poster="news/iphone.jpg" controls playsinline preload="metadata"></video></article>
 <article class="m2-nw"><div class="m2-nwt"><small>Battle-Royale-Update</small></div><h3>Zug, U-Bahn, Fahrstühle und Waffen-Seltenheit</h3><p>Ein Zug fährt jetzt um die Insel: aufspringen und darin looten. Unter Neon Heights fährt eine U-Bahn, und in sechs Hochhäusern bringen Fahrstühle euch aufs Dach. Waffen gibt es jetzt in Grau, Grün, Blau, Lila und Gold.</p></article>
 <article class="m2-nw"><div class="m2-nwt"><small>Karte</small></div><h3>Neue 3D-Karte auf Q</h3><p>Die Karte zeigt die Insel jetzt in 3D. Euren Landeplatz markiert ihr direkt dort.</p></article></div>`}
 function panel(){if(tab==='news')return newsHtml();if(tab==='wlv'&&window.QWLV_HTML)return QWLV_HTML();if(tab==='erfolge'&&window.QACH_HTML)return QACH_HTML();if(tab==='clips'&&window.QCLIPS_HTML)return QCLIPS_HTML();if(tab==='arsenal')return`<div class="m2-panel"><h2>Arsenal</h2><p>${S.own.length} von ${CAT.length} Waffen freigeschaltet · ◎ ${S.coins|0} Coins</p><div class="m2-tiles"><button class="m2-tile" onclick="shop()"><span>🛒</span><b>Waffen-Shop</b><small>Neue Waffen und Aufsätze kaufen</small></button><button class="m2-tile" onclick="locker()"><span>🎁</span><b>Kisten & Sammlung</b><small>Kisten öffnen, Waffen ansehen</small></button><button class="m2-tile" onclick="mm2Tab('wlv')"><span>⬆</span><b>Waffen-Level</b><small>Aufsätze mit Kills freischalten</small></button><button class="m2-tile" onclick="QDSHOP()"><span>🛒</span><b>Tages-Shop</b><small>Täglich neue Skins & Tarnungen</small></button><button class="m2-tile" onclick="QRANGE()"><span>🎯</span><b>Schießstand</b><small>Alle Waffen & Aufsätze testen</small></button><button class="m2-tile" onclick="tradeScreen()"><span>⇄</span><b>Tauschen</b><small>Waffen mit Freunden tauschen</small></button><button class="m2-tile" onclick="mm2Tab('profil')"><span>🎨</span><b>Tarnmuster</b><small>Mit Level freischalten</small></button></div></div>`;
  if(tab==='profil')return`<div class="m2-panel"><h2>Profil</h2><p>Name, Skin, Level und Tarnmuster</p><div class=r>Name<input value="${esc(S.name||'')}" maxlength=12 oninput="S.name=this.value;save()"></div>${window.QPROFILE_HTML?QPROFILE_HTML():''}${skinRow()}${window.QPROG_HTML?QPROG_HTML():''}<button class="m2-sec" style="margin-top:10px" onclick="openAccount('menu')">${accountUser?'Konto & Freunde · @'+esc(accountUsername()):'Anmelden oder registrieren'}</button><p style="margin-top:14px">Steuerung: WASD laufen · Shift sprinten · Leertaste springen · R nachladen · G Granate · H Granate wechseln · X Messer · E Fahrzeug/Interagieren · F Kiste öffnen · 1–4 Waffen · Z Ansicht · Tab Punkte</p></div>`;
  return feed()}
-function paint(){if(!U.classList.contains('mm2'))return;const main=document.getElementById('m2main');if(main)main.innerHTML=panel();document.querySelectorAll('.m2-tab').forEach(b=>b.classList.toggle('on',b.dataset.t===tab))}
+function paint(){if(!U.classList.contains('mm2'))return;const main=document.getElementById('m2main');{const r=U.querySelector('.m2');if(r)r.classList.toggle('m2-only',tab==='news')}if(main)main.innerHTML=panel();document.querySelectorAll('.m2-tab').forEach(b=>b.classList.toggle('on',b.dataset.t===tab))}
 const _menu=menu;
 menu=function(first){if(!first)return _menu(first);try{return menuNew(first)}catch(e){console.error('Neues Menü',e);(window.__bootErrs=window.__bootErrs||[]).push('Menü: '+e.message);U.className='';return _menu(first)}};
 function menuNew(first){mode='menu';const ri=rankInfo();

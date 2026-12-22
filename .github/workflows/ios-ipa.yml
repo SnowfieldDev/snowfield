@@ -17,6 +17,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: iOS-Projekt auspacken (falls als ZIP hochgeladen)
         run: |
@@ -45,6 +47,7 @@ jobs:
             if [ -d vendor ]; then cp -R vendor/. ios/game/vendor/; fi
             if [ -d news ]; then mkdir -p ios/game/news && cp -R news/. ios/game/news/; fi
           fi
+          python3 tools/make_version.py ios/game/game-version.json
           ls -la ios/game ios/game/vendor
           test -f ios/game/index.html
 

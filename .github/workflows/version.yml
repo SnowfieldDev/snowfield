@@ -1,0 +1,27 @@
+# Schreibt nach jedem Hochladen die Versionsdatei, an der die Apps neue Spielversionen erkennen.
+name: Versionsdatei für die Apps
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['index.html', 'vendor/**', 'news/**', 'tools/make_version.py', '.github/workflows/version.yml']
+permissions:
+  contents: write
+concurrency: { group: game-version, cancel-in-progress: false }
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: |
+          for i in 1 2 3 4 5; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            python3 tools/make_version.py game-version.json
+            git add game-version.json
+            git diff --cached --quiet && exit 0
+            git -c user.name="github-actions" -c user.email="actions@github.com" commit -qm "Versionsdatei aktualisiert"
+            git push -q origin HEAD:main && exit 0
+            sleep 3
+          done
+          exit 1
