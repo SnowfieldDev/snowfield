@@ -8,6 +8,9 @@ on:
     branches: [main, master]
     paths: ['index.html', 'vendor/**', 'ios/**', 'snowfield-ios.zip', '.github/workflows/ios-ipa.yml']
 
+permissions:
+  contents: write
+
 jobs:
   ipa:
     runs-on: macos-15-intel
@@ -85,3 +88,11 @@ jobs:
           name: Snowfield-IPA
           path: Snowfield.ipa
           retention-days: 30
+
+      - name: IPA im Branch "ipa" ablegen (direkter Download)
+        run: |
+          mkdir -p /tmp/ipa && cp Snowfield.ipa /tmp/ipa/ && cd /tmp/ipa
+          git init -q && git checkout -q -b ipa
+          git add Snowfield.ipa
+          git -c user.name="github-actions" -c user.email="actions@github.com" commit -qm "Snowfield.ipa (Build ${{ github.run_number }})"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ipa
