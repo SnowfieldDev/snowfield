@@ -1,0 +1,17 @@
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+Starting: Intent { cmp=de.snowfield.updater/.MainActivity }
+getippt Aktualisieren
+getippt Alte App löschen
+getippt OK
+getippt Weiter
+getippt Einstellungen öffnen
+Starting: Intent { cmp=de.snowfield.updater/.MainActivity }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+getippt Weiter
+getippt Jetzt installieren
+getippt Install
+    versionCode=21 minSdk=24 targetSdk=35
+    versionName=2.0
