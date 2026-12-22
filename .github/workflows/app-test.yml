@@ -3,7 +3,8 @@ on: { push: { branches: [app-test] } }
 permissions: { contents: write }
 jobs:
   ios:
-    runs-on: macos-15
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, macos-latest] } }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -42,10 +43,11 @@ jobs:
         with: { gradle-version: 8.10.2 }
       - run: |
           A=android/game/src/main/assets; mkdir -p $A shots; cp -R index.html vendor news $A/; python3 tools/make_version.py $A/game-version.json
+          git show origin/app-test-data:index.html | sed 's/NEUE TESTVERSION/ALTE TESTVERSION/; s/#063/#600/' > $A/index.html
           python3 - <<'P'
           import json;p='android/game/src/main/assets/game-version.json';m=json.load(open(p));m['build']=1;m['files']['index.html']['sha256']='0'*64;json.dump(m,open(p,'w'))
-          q='android/game/src/main/assets/index.html';s=open(q).read().replace('Taktische Einsätze · Saison 1','ALTE TESTVERSION');open(q,'w').write(s)
           P
+          sed -i 's#RAW + "main/"#RAW + "app-test-data/"#' android/game/src/main/java/de/snowfield/game/GameUpdater.java
           cd android && gradle --no-daemon -q :game:assembleDebug :updater:assembleDebug
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           cat > /tmp/tap.py <<'P'
@@ -64,15 +66,16 @@ jobs:
           adb install -r android/updater/build/outputs/apk/debug/updater-debug.apk
           adb shell settings put secure immersive_mode_confirmations confirmed
           adb logcat -c
-          adb shell am start -W -n de.snowfield.game/.MainActivity; sleep 60; adb exec-out screencap -p > shots/and1.png
-          python3 /tmp/tap.py "Jetzt aktualisieren" | tee shots/and.txt; sleep 70; adb exec-out screencap -p > shots/and2.png
+          adb shell am start -n de.snowfield.game/.MainActivity; sleep 25; adb exec-out screencap -p > shots/and1.png
+          python3 /tmp/tap.py "Jetzt aktualisieren" | tee shots/and.txt; sleep 15; adb exec-out screencap -p > shots/and2.png
           adb shell run-as de.snowfield.game find files/spiel -type f | tee -a shots/and.txt
-          adb shell am force-stop de.snowfield.game; adb shell am start -n de.snowfield.game/.MainActivity; sleep 45; adb exec-out screencap -p > shots/and3.png
+          adb shell am force-stop de.snowfield.game; adb shell svc wifi disable; adb shell svc data disable; adb shell am start -n de.snowfield.game/.MainActivity; sleep 15; adb exec-out screencap -p > shots/and3.png
+          adb shell svc wifi enable; adb shell svc data enable; sleep 12
           adb shell am force-stop de.snowfield.game; adb shell am start -n de.snowfield.updater/.MainActivity; sleep 12; adb exec-out screencap -p > shots/and4.png
-          adb logcat -d | grep -E "FATAL|AndroidRuntime|chromium" | tail -40 > shots/logcat.txt
+          timeout 20 adb logcat -d | grep -E "FATAL|AndroidRuntime|chromium|snowfield" | tail -60 > shots/logcat.txt
           P
       - uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 34, arch: x86_64, target: google_apis, profile: pixel_6, ram-size: 4096M, emulator-options: "-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim", script: bash /tmp/t.sh }
+        with: { api-level: 34, arch: x86_64, target: google_apis, profile: pixel_6, ram-size: 4096M, emulator-options: "-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim", script: timeout 600 bash /tmp/t.sh }
       - if: always()
         run: |
           cd shots && git init -q && git checkout -q -b t && git add . && git -c user.name=a -c user.email=a@a commit -qm t && git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" t:app-test-android
