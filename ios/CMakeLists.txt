@@ -29,7 +29,7 @@ set_target_properties(Snowfield PROPERTIES
   XCODE_ATTRIBUTE_ENABLE_BITCODE "NO"
 )
 target_compile_options(Snowfield PRIVATE -fobjc-arc)
-target_link_libraries(Snowfield PRIVATE "-framework UIKit" "-framework WebKit" "-framework AVFoundation" "-framework Foundation")
+target_link_libraries(Snowfield PRIVATE "-framework UIKit" "-framework WebKit" "-framework AVFoundation" "-framework Foundation" "-framework CoreGraphics" "-framework QuartzCore")
 
 # Das komplette Spiel (index.html + vendor/) in die App kopieren
 add_custom_command(TARGET Snowfield POST_BUILD
