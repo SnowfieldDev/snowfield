@@ -14,7 +14,7 @@
 @end
 
 /* ---------- Updater: neue Spielversion von GitHub ---------- */
-static NSString *const kRaw = @"https://raw.githubusercontent.com/SnowfieldDev/ps1-classic/";
+static NSString *const kRaw = @"https://raw.githubusercontent.com/SnowfieldDev/snowfield/";
 static NSString *const kActive = @"spielCommit";
 static NSString *const kManifest = @"game-version.json";
 

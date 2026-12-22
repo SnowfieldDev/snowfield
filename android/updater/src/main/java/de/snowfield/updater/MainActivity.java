@@ -32,7 +32,7 @@ import org.json.JSONObject;
 
 /** Prüft update.json auf der Snowfield-Website, lädt die Snowfield.apk, prüft sie und startet die Installation. */
 public class MainActivity extends Activity {
-    static final String GAME = "de.snowfield.game", SITE = "https://snowfielddev.github.io/ps1-classic/", DONE = "de.snowfield.updater.DONE";
+    static final String GAME = "de.snowfield.game", SITE = "https://raw.githubusercontent.com/SnowfieldDev/snowfield/main/", DONE = "de.snowfield.updater.DONE";
     private TextView status;
     private Button go;
     private File ready;          // geprüfte APK
