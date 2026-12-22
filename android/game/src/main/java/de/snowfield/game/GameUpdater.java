@@ -19,7 +19,7 @@ import org.json.JSONObject;
 
 /** Lädt neue Spieldateien von GitHub. Gleiche Versionsdatei wie bei der iPhone-App. */
 class GameUpdater {
-    static final String RAW = "https://raw.githubusercontent.com/amax8707-collab/ps1-classic/", MANIFEST = "game-version.json";
+    static final String RAW = "https://raw.githubusercontent.com/SnowfieldDev/ps1-classic/", MANIFEST = "game-version.json";
     interface Progress { void at(int i, int n); }
 
     static class Manifest {
