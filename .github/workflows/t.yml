@@ -1,0 +1,42 @@
+name: APK-Installation testen
+on: { push: { branches: [apk-test] } }
+permissions: { contents: write }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir shots
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          cat > /tmp/tap.py <<'P'
+          import subprocess,re,sys,time
+          pat='|'.join(re.escape(a) for a in sys.argv[1:])
+          for i in range(8):
+              subprocess.run("timeout 25 adb shell uiautomator dump /sdcard/u.xml",shell=True,capture_output=True);x=subprocess.run('adb shell cat /sdcard/u.xml',shell=True,capture_output=True,text=True).stdout
+              m=re.search(r'text="('+pat+r')"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x,re.I)
+              if m:
+                  a=list(map(int,m.groups()[1:]));subprocess.run(f'adb shell input tap {(a[0]+a[2])//2} {(a[1]+a[3])//2}',shell=True);print('getippt',m.group(1));sys.exit()
+              time.sleep(4)
+          print('NICHT GEFUNDEN',sys.argv[1:],[t for t in re.findall(r'text="([^"]+)"',x)])
+          P
+          cat > /tmp/t.sh <<'P'
+          cd $GITHUB_WORKSPACE; exec > shots/log.txt 2>&1
+          s(){ sleep ${2:-4}; adb exec-out screencap -p > shots/$1.png; }
+          adb install alt.apk; adb install SnowfieldUpdater.apk
+          adb shell am start -n de.snowfield.updater/.MainActivity; s 1 15
+          python3 /tmp/tap.py "Aktualisieren"; s 2 20
+          python3 /tmp/tap.py "Alte App löschen"; s 3
+          python3 /tmp/tap.py "OK" "Uninstall"; sleep 4; python3 /tmp/tap.py "Weiter"; s 4
+          python3 /tmp/tap.py "Einstellungen öffnen"; sleep 3; adb shell appops set de.snowfield.updater REQUEST_INSTALL_PACKAGES allow; adb shell input keyevent BACK; sleep 3; adb shell am start -n de.snowfield.updater/.MainActivity; sleep 3
+          python3 /tmp/tap.py "Weiter"; s 5
+          python3 /tmp/tap.py "Jetzt installieren"; s 6 8
+          python3 /tmp/tap.py "Install" "Update"; s 7 12
+          adb shell dumpsys package de.snowfield.game | grep -E "versionName|versionCode"
+          P
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, arch: x86_64, target: google_apis, profile: pixel_6, ram-size: 4096M, emulator-options: "-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim", script: timeout 600 bash /tmp/t.sh }
+      - if: always()
+        run: |
+          cd shots && git init -q && git checkout -q -b t && git add . && git -c user.name=a -c user.email=a@a commit -qm t && git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" t:app-test-inst
