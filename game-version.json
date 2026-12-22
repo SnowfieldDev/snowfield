@@ -1,0 +1,42 @@
+{
+ "build": 1797969317,
+ "commit": "56ec15a0e3ade3fe2367de46172ff38ff9ebb781",
+ "files": {
+  "index.html": {
+   "sha256": "4a0f0e45689f31a2acae34860d00931b00dc6a505ab50290d7f4b6398af78220",
+   "size": 6401765
+  },
+  "news/iphone.jpg": {
+   "sha256": "afd042a21b4015d37c6954a1825a18abdf0f9e813ee3e2dd9c318a4231e677c3",
+   "size": 27602
+  },
+  "news/iphone.mp4": {
+   "sha256": "22b9378b3201be138bc5e51fa956e41ab9a418b5eb3c47052921d24785be8cc5",
+   "size": 378624
+  },
+  "vendor/PEERJS-LICENSE.txt": {
+   "sha256": "9407807dba7f47a79bfb3ac55759d63d77c9371ebd0616d5a093e97d3e810397",
+   "size": 1108
+  },
+  "vendor/SUPABASE-LICENSE.txt": {
+   "sha256": "334dd6820e2eaeab2064e7c59001b810566728a28a41a7c1dbf69bbee17d0936",
+   "size": 1065
+  },
+  "vendor/THREE-LICENSE.txt": {
+   "sha256": "7dddf7c5b8fd10ee654db8857d75d104b5557889aa5a91fc4ca545ea7c07062f",
+   "size": 1081
+  },
+  "vendor/peerjs.min.js": {
+   "sha256": "ad5d8870d1e389914f9cba8d35be313c4327c69ee0a221e482e9bf7621136fe5",
+   "size": 92865
+  },
+  "vendor/supabase.js": {
+   "sha256": "41d8bb734a812c41b876a55beb410fe817b5f3910effa2c0cae5199efdd1e474",
+   "size": 222811
+  },
+  "vendor/three.min.js": {
+   "sha256": "9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2",
+   "size": 603445
+  }
+ }
+}
