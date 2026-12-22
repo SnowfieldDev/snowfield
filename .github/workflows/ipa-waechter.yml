@@ -1,0 +1,31 @@
+# Stellt den iPhone-Build erneut an, wenn GitHub keinen Mac-Server frei hatte.
+# Echte Baufehler werden nicht wiederholt. Ist die IPA gebaut, macht der Wächter nichts mehr.
+name: IPA-Wächter
+on:
+  schedule:
+    - cron: '4-59/10 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ipa-waechter.yml']
+permissions:
+  actions: write
+  contents: read
+concurrency: { group: ipa-waechter }
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env: { GH_TOKEN: '${{ github.token }}', R: 'repos/${{ github.repository }}/actions' }
+    steps:
+      - run: |
+          set -e
+          read ID STATUS ERGEBNIS VERSUCH < <(gh api "$R/workflows/ios-ipa.yml/runs?branch=main&per_page=1" --jq '.workflow_runs[0]|[.id,.status,(.conclusion//"-"),.run_attempt]|map(tostring)|join(" ")')
+          echo "Lauf $ID: $STATUS $ERGEBNIS, Versuch $VERSUCH"
+          [ "$STATUS" = completed ] || { echo "Wartet oder baut noch."; exit 0; }
+          [ "$ERGEBNIS" = failure ] || { echo "Nichts zu tun."; exit 0; }
+          # Hatte irgendein Job einen Server und ist trotzdem gescheitert, ist es ein echter Fehler
+          ECHT=$(gh api "$R/runs/$ID/jobs?filter=latest" --jq '[.jobs[]|select(.conclusion=="failure")]|length')
+          [ "$ECHT" = 0 ] || { echo "Echter Baufehler, kein Neustart."; exit 0; }
+          [ "$VERSUCH" -lt 45 ] || { echo "Zu viele Versuche."; exit 0; }
+          gh api -X POST "$R/runs/$ID/rerun-failed-jobs"; echo "Neu angestellt."
