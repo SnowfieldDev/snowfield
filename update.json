@@ -1,6 +1,6 @@
-﻿{
-    "versionCode":  20,
-    "versionName":  "1.19",
-    "apkUrl":  "https://amax8707-collab.github.io/ps1-classic/Snowfield.apk",
-    "sha256":  "8AB45F33DFB7EABB443F8629A2A397140C85F4C442A0438C50167DD5EEEB9550"
+{
+  "versionCode": 21,
+  "versionName": "2.0",
+  "apkUrl": "https://raw.githubusercontent.com/SnowfieldDev/snowfield/main/Snowfield.apk",
+  "sha256": "1c1a04401a50a40bd1c894c025051f79fdec909bbedf936154b2476d31359287"
 }
