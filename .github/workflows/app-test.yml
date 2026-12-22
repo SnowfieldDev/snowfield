@@ -1,0 +1,34 @@
+name: Apps testen
+on: { push: { branches: [app-test] } }
+permissions: { contents: write }
+jobs:
+  ios:
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-15, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: |
+          set -eo pipefail
+          mkdir -p ios/game/vendor ios/game/news shots
+          cp index.html ios/game/; cp -R vendor/. ios/game/vendor/; cp -R news/. ios/game/news/
+          python3 tools/make_version.py ios/game/game-version.json
+          git show origin/app-test-data:index.html | sed 's/NEUE TESTVERSION/ALTE TESTVERSION/; s/#063/#600/' > ios/game/index.html
+          python3 - <<'P'
+          import json;p='ios/game/game-version.json';m=json.load(open(p));m['build']=1;m['files']['index.html']['sha256']='0'*64;json.dump(m,open(p,'w'))
+          P
+          sed -i '' 's#@"%@main/%@?t=%.0f"#@"%@app-test-data/%@?t=%.0f"#' ios/src/main.m; grep -c app-test-data ios/src/main.m
+          cmake -S ios -B build -G Xcode -DCMAKE_TOOLCHAIN_FILE=$PWD/ios/cmake/ios.toolchain.cmake -DPLATFORM=$([ $(uname -m) = arm64 ] && echo SIMULATORARM64 || echo SIMULATOR64) -DDEPLOYMENT_TARGET=15.0 -DENABLE_BITCODE=OFF -DAPP_BUILD=1
+          xcodebuild -project build/Snowfield.xcodeproj -target Snowfield -configuration Release -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build | tail -n 15
+          APP=$(find build -type d -name Snowfield.app | head -1)
+          D=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone 1[5-7][^(]*\(([0-9A-F-]{36})' | grep -oE '[0-9A-F-]{36}'); echo $D
+          xcrun simctl boot $D; xcrun simctl bootstatus $D; xcrun simctl install $D "$APP"
+          xcrun simctl launch $D de.snowfield.game; sleep 60; xcrun simctl io $D screenshot shots/ios1.png
+          xcrun simctl terminate $D de.snowfield.game
+          SIMCTL_CHILD_SNOWFIELD_AUTOUPDATE=1 xcrun simctl launch $D de.snowfield.game; sleep 70; xcrun simctl io $D screenshot shots/ios2.png
+          C=$(xcrun simctl get_app_container $D de.snowfield.game data); find "$C/Library/Application Support/spiel" -type f | tee shots/ios.txt
+          xcrun simctl terminate $D de.snowfield.game; xcrun simctl launch $D de.snowfield.game; sleep 45; xcrun simctl io $D screenshot shots/ios3.png
+      - if: always()
+        run: |
+          cd shots && git init -q && git checkout -q -b t && git add . && git -c user.name=a -c user.email=a@a commit -qm t && git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" t:app-test-ios
