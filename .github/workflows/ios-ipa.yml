@@ -1,0 +1,87 @@
+# Baut die iOS-App (IPA) von SNOWFIELD auf einem Mac-Server von GitHub.
+# Start: GitHub > Actions > "iOS-App (IPA) bauen" > "Run workflow". Ergebnis unter "Artifacts": Snowfield-IPA.
+name: iOS-App (IPA) bauen
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths: ['index.html', 'vendor/**', 'ios/**', 'snowfield-ios.zip', '.github/workflows/ios-ipa.yml']
+
+jobs:
+  ipa:
+    runs-on: macos-14
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: iOS-Projekt auspacken (falls als ZIP hochgeladen)
+        run: |
+          if [ ! -d ios ] && [ -f snowfield-ios.zip ]; then unzip -o -q snowfield-ios.zip -x '.github/*'; fi
+          test -f ios/CMakeLists.txt
+
+      - name: Xcode wählen
+        run: |
+          sudo xcode-select -s /Applications/Xcode_15.4.app || true
+          xcodebuild -version
+
+      - name: ios-cmake Toolchain 4.6.1 holen
+        run: |
+          if [ ! -f ios/cmake/ios.toolchain.cmake ]; then
+            mkdir -p ios/cmake
+            curl -fsSL -o ios/cmake/ios.toolchain.cmake https://raw.githubusercontent.com/leetal/ios-cmake/4.6.1/ios.toolchain.cmake
+          fi
+          head -n 3 ios/cmake/ios.toolchain.cmake
+
+      - name: Aktuelles Spiel aus dem Repository übernehmen
+        run: |
+          # Liegt das Spiel (GitHub Pages) im Hauptordner, wird immer die neueste Version eingebaut.
+          if [ -f index.html ]; then
+            mkdir -p ios/game/vendor
+            cp index.html ios/game/index.html
+            if [ -d vendor ]; then cp -R vendor/. ios/game/vendor/; fi
+          fi
+          ls -la ios/game ios/game/vendor
+          test -f ios/game/index.html
+
+      - name: Xcode-Projekt mit CMake erzeugen
+        run: |
+          cmake -S ios -B build -G Xcode \
+            -DCMAKE_TOOLCHAIN_FILE=$PWD/ios/cmake/ios.toolchain.cmake \
+            -DPLATFORM=OS64 -DDEPLOYMENT_TARGET=15.0 -DENABLE_BITCODE=OFF \
+            -DAPP_BUILD=${{ github.run_number }}
+
+      - name: App bauen (ohne Signatur)
+        run: |
+          set -o pipefail
+          xcodebuild -project build/Snowfield.xcodeproj -target Snowfield -configuration Release -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" ONLY_ACTIVE_ARCH=NO build | tail -n 60
+          APP=$(find build -type d -name "Snowfield.app" -path "*iphoneos*" | head -n 1)
+          echo "APP=$APP" >> $GITHUB_ENV
+          test -n "$APP"
+
+      - name: App-Symbol prüfen
+        run: |
+          if [ ! -f "$APP/Assets.car" ]; then
+            echo "Symbol separat übersetzen"
+            xcrun actool ios/Assets.xcassets --compile "$APP" --platform iphoneos --minimum-deployment-target 15.0 \
+              --app-icon AppIcon --output-partial-info-plist partial.plist --target-device iphone --target-device ipad
+            /usr/libexec/PlistBuddy -x -c "Print" partial.plist
+            /usr/libexec/PlistBuddy -c "Merge partial.plist" "$APP/Info.plist" || true
+          fi
+          test -f "$APP/game/index.html"
+          plutil -p "$APP/Info.plist"
+          ls -la "$APP"
+
+      - name: IPA packen
+        run: |
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry Snowfield.ipa Payload
+          ls -la Snowfield.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Snowfield-IPA
+          path: Snowfield.ipa
+          retention-days: 30
