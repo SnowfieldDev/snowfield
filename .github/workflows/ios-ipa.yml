@@ -10,15 +10,28 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   ipa:
-    runs-on: macos-15
+    # Mehrere Servertypen gleichzeitig anfragen: der erste freie baut, die anderen hören dann auf
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Schon von einem anderen Server gebaut?
+        run: |
+          if git ls-remote --heads origin ipa | grep -q . && git fetch -q --depth 1 origin ipa && git log -1 --format=%s FETCH_HEAD | grep -q "(Build ${{ github.run_number }})"; then
+            gh run cancel ${{ github.run_id }}; sleep 60
+          fi
+        env: { GH_TOKEN: '${{ github.token }}' }
 
       - name: iOS-Projekt auspacken (falls als ZIP hochgeladen)
         run: |
@@ -89,7 +102,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Snowfield-IPA
+          name: Snowfield-IPA-${{ matrix.os }}
           path: Snowfield.ipa
           retention-days: 30
 
