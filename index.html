@@ -5607,19 +5607,19 @@ const ROOT=new THREE.Group();ROOT.name='ubahn';const SURF=new THREE.Group();cons
 async function build(){const yieldT=()=>new Promise(r=>setTimeout(r,0));W0=H(0,-100);YP=W0-6.5;YT=YP-1.1;const CH=YP+4.6;let cut=0;
  KG=new THREE.Group();
  // Tunnel zwischen den Stationen
- const segs=[];for(let i=0;i<ST.length-1;i++)segs.push([ST[i].z+HL,ST[i+1].z-HL]);
+ const segs=[];for(let i=0;i<ST.length-1;i++)segs.push([ST[i].z+HL+.4,ST[i+1].z-HL-.4]);
  for(const[a,b]of segs){bb(-2.6,YT-.6,a,2.6,YT,b,MT.ball);bb(-2.6,YT,a,-2.2,YT+4.4,b,MT.conc,CU);bb(2.2,YT,a,2.6,YT+4.4,b,MT.conc,CU);bb(-2.6,YT+4.4,a,2.6,W0-.3,b,MT.concD);
   bb(-2.6,YT-.6,a,-2.6-4,W0-.3,b,MT.concD);bb(2.6,YT-.6,a,2.6+4,W0-.3,b,MT.concD);
   for(let z=a+3;z<b;z+=9){bb(-2.18,YT+3.6,z-.6,-2.05,YT+3.75,z+.6,MT.lamp);bb(2.05,YT+3.6,z-.6,2.18,YT+3.75,z+.6,MT.lamp)}
   for(const x of[-2.15,2.15])for(let k=0;k<3;k++){const c=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,b-a,5),[MT.blk,MT.yel,MT.band][k]);c.rotation.x=Math.PI/2;c.position.set(x,YT+2.6+k*.15,(a+b)/2);KG.add(c)}}
  // Gleis über die ganze Länge
- bb(-1.5,YT-.05,FZ0+2,1.5,YT,FZ1-2,MT.ball);for(const o of[-.72,.72])bb(o-.05,YT,FZ0+2,o+.05,YT+.16,FZ1-2,MT.rail);for(let z=FZ0+3;z<FZ1-2;z+=1)bb(-1.2,YT,z-.12,1.2,YT+.08,z+.12,MT.sleep);
+ bb(-1.5,YT-.05,FZ0+2,1.5,YT+.025,FZ1-2,MT.ball);for(const o of[-.72,.72])bb(o-.05,YT,FZ0+2,o+.05,YT+.16,FZ1-2,MT.rail);for(let z=FZ0+3;z<FZ1-2;z+=1)bb(-1.2,YT,z-.12,1.2,YT+.08,z+.12,MT.sleep);
  // Stationen
  for(const s of ST){await yieldT();const zc=s.z,z0=zc-HL,z1=zc+HL;
   bb(-FX,YT-.6,z0,FX,YP-1.1,z1,MT.concD);// Fundament
-  for(const sd of[-1,1]){const xa=sd*1.5,xb=sd*FX;bb(Math.min(xa,xb),YP-1.1,z0,Math.max(xa,xb),YP,z1,MT.floor);bb(xa-sd*.0,YP-.02,z0,xa+sd*.45,YP+.005,z1,MT.yel);bb(xa,YT,z0,xa+sd*.12,YP-.02,z1,MT.concD)}
+  for(const sd of[-1,1]){const xa=sd*1.5,xb=sd*FX;bb(Math.min(xa,xb),YP-1.1,z0,Math.max(xa,xb),YP,z1,MT.floor);bb(xa+sd*.01,YP-.02,z0,xa+sd*.45,YP+.014,z1,MT.yel);bb(xa-sd*.03,YT+.03,z0,xa+sd*.1,YP-.03,z1,MT.concD)}
   // Wände
-  for(const sd of[-1,1]){bb(sd*FX,YP,z0,sd*(FX+.4),CH,z1,MT.tile,CU);bb(sd*(FX-.01),YP+1.7,z0,sd*FX,YP+2.3,z1,MT.band)}
+  for(const sd of[-1,1]){bb(sd*FX,YP,z0,sd*(FX+.4),CH,z1,MT.tile,CU);bb(sd*(FX-.03),YP+1.7,z0,sd*(FX-.005),YP+2.3,z1,MT.band)}
   const end=(z,outer)=>{if(outer)bb(-FX-.4,YT,z,FX+.4,CH,z+(z<zc?-.4:.4),MT.tile,CU);else{bb(-FX-.4,YT,z,-2.2,CH,z+(z<zc?-.4:.4),MT.tile,CU);bb(2.2,YT,z,FX+.4,CH,z+(z<zc?-.4:.4),MT.tile,CU);bb(-2.2,YP+3.2,z,2.2,CH,z+(z<zc?-.4:.4),MT.tile)}};
   end(z0,s===ST[0]);end(z1,s===ST[ST.length-1]);
   // Decke mit Öffnung über der Treppe
@@ -5632,11 +5632,11 @@ async function build(){const yieldT=()=>new Promise(r=>setTimeout(r,0));W0=H(0,-
   for(const x of[1.85,4.75]){const a=[x,W0+.9,O[3]],b=[x,YP+.9,O[2]];const c=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,Math.hypot(b[1]-a[1],b[2]-a[2]),6),MT.steel);c.position.set(x,(a[1]+b[1])/2,(a[2]+b[2])/2);c.rotation.x=-Math.atan2(a[1]-b[1],a[2]-b[2])+Math.PI/2;KG.add(c)}
   // Bahnsteig-Ausstattung: Namensschilder, Bänke, Uhr, Plakate, Linienplan
   const nameM=lab(s.n.toUpperCase(),'U1 · Neon Heights','#1f5fb0','#fff');
-  for(const sd of[-1,1])for(const z of[zc-14,zc+14]){add(new THREE.PlaneGeometry(5,1.25),nameM,sd*(FX-.03),YP+2.9,z,sd<0?Math.PI/2:-Math.PI/2)}
+  for(const sd of[-1,1])for(const z of[zc-14,zc+14]){add(new THREE.PlaneGeometry(5,1.25),nameM,sd*(FX-.07),YP+2.9,z,sd<0?Math.PI/2:-Math.PI/2)}
   for(const sd of[-1,1])for(const z of[zc-8,zc+8,zc-18]){bb(sd*7.6,YP,z-1.2,sd*8.2,YP+.45,z+1.2,MT.wood);bb(sd*8.5,YP+.45,z-1.2,sd*8.6,YP+.9,z+1.2,MT.wood)}
-  const lineM=lab('U1  Parkstraße ─ Hauptstraße ─ Kirchweg','Takt: alle 60 Sekunden','#f4f4f0','#1f5fb0',1024,256,52);for(const sd of[-1,1])add(new THREE.PlaneGeometry(4.4,1.1),lineM,sd*(FX-.03),YP+1.6,zc,sd<0?Math.PI/2:-Math.PI/2);
+  const lineM=lab('U1  Parkstraße ─ Hauptstraße ─ Kirchweg','Takt: alle 60 Sekunden','#f4f4f0','#1f5fb0',1024,256,52);for(const sd of[-1,1])add(new THREE.PlaneGeometry(4.4,1.1),lineM,sd*(FX-.07),YP+1.6,zc,sd<0?Math.PI/2:-Math.PI/2);
   const ads=[['SNOWFIELD COLA','Eiskalt erfrischend','#c62828'],['NEON BANK','Seit 1987','#0d47a1'],['Pizza Bella','2 für 1','#2e7d32'],['Zoo Neon Heights','Jetzt neu: Pinguine!','#ef6c00']];
-  for(const sd of[-1,1]){const a=ads[(ST.indexOf(s)+(sd>0?1:0))%4];add(new THREE.PlaneGeometry(4,2),lab(a[0],a[1],a[2],'#fff'),sd*(FX-.03),YP+2,zc+20*(sd>0?-1:1)*.0+(sd>0?-20:20),sd<0?Math.PI/2:-Math.PI/2)}
+  for(const sd of[-1,1]){const a=ads[(ST.indexOf(s)+(sd>0?1:0))%4];add(new THREE.PlaneGeometry(4,2),lab(a[0],a[1],a[2],'#fff'),sd*(FX-.07),YP+2,zc+20*(sd>0?-1:1)*.0+(sd>0?-20:20),sd<0?Math.PI/2:-Math.PI/2)}
   for(const z of[zc-10,zc+10]){bb(-.08,CH-1.1,z-.5,.08,CH-.4,z+.5,MT.blk);add(new THREE.PlaneGeometry(.9,.5),lab('U1 ↔ 0:'+(z<zc?'42':'18'),'','#050a0e','#ffb000',512,256,120),0,CH-.75,z,Math.PI/2);add(new THREE.PlaneGeometry(.9,.5),lab('U1 ↔ 0:'+(z<zc?'42':'18'),'','#050a0e','#ffb000',512,256,120),0,CH-.75,z,-Math.PI/2)}
   // Oberfläche: Loch, Abdeckplatten, Geländer, U-Schild, Glasdach
   const HO=holeOf(zc);cut+=cutTerrain(HO);const ws=H(-3,zc);
