@@ -4555,7 +4555,7 @@ const MT={
  wood:mat(0x8a5a32),woodD:mat(0x5e3b20),metal:mat(0x9aa3ab,{metalness:.6,roughness:.35}),metalD:mat(0x3a4046,{metalness:.5,roughness:.45}),
  red:mat(0xd23a2e),yel:mat(0xf0c419),blu:mat(0x2f7fd0),grn:mat(0x3fae4a),org:mat(0xf08a24),pur:mat(0x8a4fd0),pink:mat(0xe26aa8),wht:mat(0xf2f2ee),blk:mat(0x1d1f22),
  conc:mat(0xb9b5ad),concD:mat(0x8d8a84),court:mat(0x3b6f9e,{roughness:.9}),courtG:mat(0x2f7a4a,{roughness:.9}),line:mat(0xffffff,{roughness:.8}),
- paint:mat(0xf4f4f0,{roughness:.9}),trunk:mat(0x5a3d26),leaf:mat(0x3f7a3a,{flatShading:true}),leaf2:mat(0x55913f,{flatShading:true}),leaf3:mat(0x7a9a35,{flatShading:true}),
+ paint:mat(0xf4f4f0,{roughness:.9,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6}),trunk:mat(0x5a3d26),leaf:mat(0x3f7a3a,{flatShading:true}),leaf2:mat(0x55913f,{flatShading:true}),leaf3:mat(0x7a9a35,{flatShading:true}),
  water:mat(0x2f78a8,{roughness:.08,metalness:.35}),stone:mat(0x9a948a),tile:mat(0xc9b79a),glass:mat(0x9fd0e8,{roughness:.1,metalness:.3,transparent:true,opacity:.55}),
  neonP:mat(0xff4fd8,{emissive:0xff2fb8,emissiveIntensity:1.2}),neonC:mat(0x4ff0ff,{emissive:0x22d8ff,emissiveIntensity:1.2}),neonY:mat(0xffe14f,{emissive:0xffc81f,emissiveIntensity:1.1}),
  bulb:mat(0xfff2c0,{emissive:0xffd890,emissiveIntensity:1.4}),graf1:mat(0xff5a3c),graf2:mat(0x3cd2ff),graf3:mat(0x9cff3c),
@@ -4806,11 +4806,11 @@ function streetSign(t){return txtSlot(t,'#ffffff','#111',{border:'#111',bw:7,siz
 const SKR=[[-.5,6.8,-259,-239],[-.5,6.8,-103,-83],[-.5,6.8,53,73]];const SK=(x,z)=>SKR.some(r=>x>r[0]&&x<r[1]&&z>r[2]&&z<r[3]);
 function cityWide(k){
  // Zebrastreifen an allen inneren Kreuzungen
- for(let i=1;i<6;i++)for(let j=1;j<6;j++){const ix=RX[i],iz=RZ[j];for(const[ax,az]of[[0,-1],[0,1],[-1,0],[1,0]]){const cx=ix+ax*7.4,cz=iz+az*7.4,y=H(cx,cz)+.04;
+ for(let i=1;i<6;i++)for(let j=1;j<6;j++){const ix=RX[i],iz=RZ[j];for(const[ax,az]of[[0,-1],[0,1],[-1,0],[1,0]]){const cx=ix+ax*7.4,cz=iz+az*7.4,y=H(cx,cz)+.142;
    for(let s=-4;s<=4;s+=1.1){if(ax===0){if(!SK(cx+s,cz))k.boxC(.55,.02,2.6,MT.paint,cx+s,y,cz)}else if(!SK(cx,cz+s))k.boxC(2.6,.02,.55,MT.paint,cx,y,cz+s)}
    if(ax===0){if(!SK(ix+2.4,iz+az*9.2))k.boxC(4.6,.02,.3,MT.paint,ix+2.4,y,iz+az*9.2)}else k.boxC(.3,.02,4.6,MT.paint,ix+ax*9.2,y,iz-2.4)}}
  // Mittellinien (gestrichelt)
- for(let i=0;i<7;i++)for(let j=0;j<6;j++){for(let t=11;t<R-11;t+=6){const x=RX[i],z=RZ[j]+t;if(!SK(x,z)&&!SK(x,z-1.5)&&!SK(x,z+1.5))k.boxC(.15,.02,3,MT.paint,x,H(x,z)+.035,z);const x2=RX[j]+t,z2=RZ[i];k.boxC(3,.02,.15,MT.paint,x2,H(x2,z2)+.035,z2)}}
+ for(let i=0;i<7;i++)for(let j=0;j<6;j++){for(let t=11;t<R-11;t+=6){const x=RX[i],z=RZ[j]+t;if(!SK(x,z)&&!SK(x,z-1.5)&&!SK(x,z+1.5))k.boxC(.15,.02,3,MT.paint,x,H(x,z)+.142,z);const x2=RX[j]+t,z2=RZ[i];k.boxC(3,.02,.15,MT.paint,x2,H(x2,z2)+.142,z2)}}
  // Straßennamensschilder (zwei Blätter) an allen Kreuzungen
  const sx=XN.map(streetSign),sz=ZN.map(streetSign);
  for(let i=0;i<7;i++)for(let j=0;j<7;j++){const x=RX[i]+5.6,z=RZ[j]+5.6;if(SK(x,z)||!freeAt(x,z,.4))continue;const y=H(x,z);k.cyl(.05,.05,3.3,MT.metalD,x,y,z,6);
