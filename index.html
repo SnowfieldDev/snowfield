@@ -4809,8 +4809,7 @@ function cityWide(k){
  for(let i=1;i<6;i++)for(let j=1;j<6;j++){const ix=RX[i],iz=RZ[j];for(const[ax,az]of[[0,-1],[0,1],[-1,0],[1,0]]){const cx=ix+ax*7.4,cz=iz+az*7.4,y=H(cx,cz)+.142;
    for(let s=-4;s<=4;s+=1.1){if(ax===0){if(!SK(cx+s,cz))k.boxC(.55,.02,2.6,MT.paint,cx+s,y,cz)}else if(!SK(cx,cz+s))k.boxC(2.6,.02,.55,MT.paint,cx,y,cz+s)}
    if(ax===0){if(!SK(ix+2.4,iz+az*9.2))k.boxC(4.6,.02,.3,MT.paint,ix+2.4,y,iz+az*9.2)}else k.boxC(.3,.02,4.6,MT.paint,ix+ax*9.2,y,iz-2.4)}}
- // Mittellinien (gestrichelt)
- for(let i=0;i<7;i++)for(let j=0;j<6;j++){for(let t=11;t<R-11;t+=6){const x=RX[i],z=RZ[j]+t;if(!SK(x,z)&&!SK(x,z-1.5)&&!SK(x,z+1.5))k.boxC(.15,.02,3,MT.paint,x,H(x,z)+.142,z);const x2=RX[j]+t,z2=RZ[i];k.boxC(3,.02,.15,MT.paint,x2,H(x2,z2)+.142,z2)}}
+ // (Mittellinien hat die Straße schon selbst)
  // Straßennamensschilder (zwei Blätter) an allen Kreuzungen
  const sx=XN.map(streetSign),sz=ZN.map(streetSign);
  for(let i=0;i<7;i++)for(let j=0;j<7;j++){const x=RX[i]+5.6,z=RZ[j]+5.6;if(SK(x,z)||!freeAt(x,z,.4))continue;const y=H(x,z);k.cyl(.05,.05,3.3,MT.metalD,x,y,z,6);
