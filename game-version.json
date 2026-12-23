@@ -1,10 +1,10 @@
 {
- "build": 1798021371,
- "commit": "28fd8e5d709958baaf04be366d6a2ede4da7629a",
+ "build": 1798021696,
+ "commit": "ca0fab0e30f9197674ad36b840d19f890e7605f9",
  "files": {
   "index.html": {
-   "sha256": "25b56e031ef360d39b107809a208097b26d23f44736b38a607f1135b7e4ae5b1",
-   "size": 6412984
+   "sha256": "9176ef001913beecf3c5a98e6d6aba303361d65d81f0ecb4468c4dac4729cd87",
+   "size": 6413379
   },
   "news/iphone.jpg": {
    "sha256": "afd042a21b4015d37c6954a1825a18abdf0f9e813ee3e2dd9c318a4231e677c3",
