@@ -5767,6 +5767,8 @@ function litWindows(){const m=ISL.api.group.children.map(o=>o.material).find(m=>
 function ranks(){const S=new Set();const put=(m,u)=>{if(!m||Array.isArray(m)||S.has(m)||m.polygonOffset||m.transparent)return;S.add(m);if(!u)return;m.polygonOffset=true;m.polygonOffsetFactor=0;m.polygonOffsetUnits=-u};
  let n1=0;const mapU=new Map(),tu=m=>{let u=mapU.get(m);if(u===undefined)mapU.set(m,u=n1++);return u};
  for(const o of ISL.api.group.children)if(o.isMesh&&!o.isInstancedMesh&&o.geometry.attributes.position.count!==4225)put(o.material,o.material.vertexColors?18:o.material.map?tu(o.material):16);
+ // Straßen haben schon einen Versatz: je Belag ein eigener, damit Überlappungen nicht flackern
+ {const R=[];for(const o of ISL.api.group.children){const m=o.material;if(o.isMesh&&m&&!Array.isArray(m)&&m.polygonOffset&&!S.has(m)&&!m.isShaderMaterial&&m.map&&!R.includes(m))R.push(m)}R.forEach((m,i)=>{m.polygonOffsetUnits-=i*3});T.roads=R.map(m=>[m.polygonOffsetFactor,m.polygonOffsetUnits])}
  for(const n of['city-plus','bunker','bunker-surface','ubahn']){const g=ISL.api.group.children.find(o=>o.name===n);if(g)g.traverse(o=>{if(o.isMesh)for(const m of[].concat(o.material))put(m,m.emissiveMap&&m.emissiveMap!==m.map?20:m.map?(m.map.image&&m.map.image.width>1500?20:tu(m)):16)})}
  T.ranked=S.size}
 /* Funktürme: viele Einzelteile je Farbe zusammenfassen */
