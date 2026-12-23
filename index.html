@@ -1601,24 +1601,36 @@ const accountConfigured=()=>!!(window.supabase&&/^https:\/\/[^/]+\.supabase\.co$
 function showAccountLock(title,message){let el=$('accountLock');if(!el){el=document.createElement('div');el.id='accountLock';el.style.cssText='position:fixed;inset:0;z-index:999999;display:flex;align-items:center;justify-content:center;padding:20px;background:#02050af2;color:#d7efff;text-align:center;font:16px/1.5 \"Courier New\",monospace';document.body.appendChild(el)}el.innerHTML=`<div style=\"max-width:560px;padding:28px;border:1px solid #55b7ff88;background:#07131e\"><h1>${esc(title)}</h1><p>${esc(message)}</p></div>`;el.style.display='flex'}
 function clearAccountLock(){const el=$('accountLock');if(el)el.style.display='none'}
 function isAdminResetConflict(error){return!!(error&&typeof error.message==='string'&&error.message.includes('admin reset changed'))}
-function queueCoinSync(){if(!authClient||!accountUser||accountBlocked||accountGatePending||coinSyncUid!==accountUser.id)return;const amount=Math.max(0,Math.floor(Number(S.coins)||0));if(amount===coinSyncedAmount)return;clearTimeout(coinSyncTimer);const uid=accountUser.id;coinSyncTimer=setTimeout(()=>{coinSyncQueue=coinSyncQueue.then(async()=>{if(!authClient||!accountUser||accountUser.id!==uid||coinSyncUid!==uid||accountBlocked)return;const target=Math.max(0,Math.floor(Number(S.coins)||0));if(target===coinSyncedAmount)return;const{data,error}=await authClient.rpc('set_my_coins_guarded',{amount:target,expected_reset_version:coinResetVersion});if(error)throw error;const synced=Number(data);if(!Number.isFinite(synced))throw new Error('Supabase lieferte keinen gültigen Coin-Stand.');coinSyncedAmount=synced;if(accountUser&&accountUser.id===uid&&S.coins===target)S.coins=synced;persistLocal();queueCoinSync()}).catch(async e=>{if(isAdminResetConflict(e)){clearTimeout(coinSyncTimer);await refreshAccountState();return}console.error('Coins konnten nicht mit Supabase synchronisiert werden',e);if(Date.now()-(queueCoinSync.lastErrorAt||0)>30000){queueCoinSync.lastErrorAt=Date.now();say('Coins konnten nicht online gespeichert werden',4)}setTimeout(queueCoinSync,5000)})},500)}
-async function syncCoinsNow(){if(!authClient||!accountUser)return;const uid=accountUser.id;clearTimeout(coinSyncTimer);await coinSyncQueue;if(!authClient||!accountUser||accountUser.id!==uid)throw new Error('Anmeldesitzung wurde während des Kaufs beendet.');const amount=Math.max(0,Math.floor(Number(S.coins)||0)),{data,error}=await authClient.rpc('set_my_coins_guarded',{amount,expected_reset_version:coinResetVersion});if(error){if(isAdminResetConflict(error))await refreshAccountState();throw error}const synced=Number(data);if(!Number.isFinite(synced))throw new Error('Supabase lieferte keinen gültigen Coin-Stand.');if(!accountUser||accountUser.id!==uid)throw new Error('Anmeldesitzung wurde während des Kaufs beendet.');coinSyncUid=uid;coinSyncedAmount=synced;if(S.coins===amount)S.coins=synced;persistLocal()}
-async function refreshAccountState(){
+function queueCoinSync(){if(!authClient||!accountUser||accountBlocked||accountGatePending||coinSyncUid!==accountUser.id)return;const amount=Math.max(0,Math.floor(Number(S.coins)||0));if(amount===coinSyncedAmount)return;clearTimeout(coinSyncTimer);const uid=accountUser.id;coinSyncTimer=setTimeout(()=>{coinSyncQueue=coinSyncQueue.then(async()=>{if(!authClient||!accountUser||accountUser.id!==uid||coinSyncUid!==uid||accountBlocked)return;const target=Math.max(0,Math.floor(Number(S.coins)||0));if(target===coinSyncedAmount)return;const{data,error}=await coinRpc({amount:target,expected_reset_version:coinResetVersion});if(error)throw error;const synced=Number(data);if(!Number.isFinite(synced))throw new Error('Supabase lieferte keinen gültigen Coin-Stand.');coinSyncedAmount=synced;if(accountUser&&accountUser.id===uid&&S.coins===target)S.coins=synced;persistLocal();queueCoinSync()}).catch(async e=>{if(isAdminResetConflict(e)){clearTimeout(coinSyncTimer);await refreshAccountState();return}console.error('Coins konnten nicht mit Supabase synchronisiert werden',e);if(Date.now()-(queueCoinSync.lastErrorAt||0)>30000){queueCoinSync.lastErrorAt=Date.now();say('Coins konnten nicht online gespeichert werden',4)}setTimeout(queueCoinSync,5000)})},500)}
+async function syncCoinsNow(){if(!authClient||!accountUser)return;const uid=accountUser.id;clearTimeout(coinSyncTimer);await coinSyncQueue;if(!authClient||!accountUser||accountUser.id!==uid)throw new Error('Anmeldesitzung wurde während des Kaufs beendet.');const amount=Math.max(0,Math.floor(Number(S.coins)||0)),{data,error}=await coinRpc({amount,expected_reset_version:coinResetVersion});if(error){if(isAdminResetConflict(error))await refreshAccountState();throw error}const synced=Number(data);if(!Number.isFinite(synced))throw new Error('Supabase lieferte keinen gültigen Coin-Stand.');if(!accountUser||accountUser.id!==uid)throw new Error('Anmeldesitzung wurde während des Kaufs beendet.');coinSyncUid=uid;coinSyncedAmount=synced;if(S.coins===amount)S.coins=synced;persistLocal()}
+let accountOkUid='',accountInitUid='',accountCheckRun=null,accountCheckAt=0,coinSends=0,coinSending=0;
+const coinRpc=async args=>{coinSends++;coinSending++;try{return await authClient.rpc('set_my_coins_guarded',args)}finally{coinSending--}};
+const accountBanKey='snowfield-ban';
+function accountWatch(uid){
+ // Realtime meldet Änderungen sofort; das hier ist nur die Absicherung (Sperre alle 15 s, sonst jede Minute)
+ if(!accountStateTimer)accountStateTimer=setInterval(()=>{if(accountUser&&(accountBlocked||Date.now()-accountCheckAt>60000)&&(accountBlocked||document.visibilityState!=='hidden'))refreshAccountState(true)},15000);
+ if(!accountStateChannel)startAccountStatusRealtime(uid)}
+const accountRpc=(name,args)=>Promise.race([authClient.rpc(name,args),new Promise((_,no)=>setTimeout(()=>no(new Error('Zeitüberschreitung')),12000))]);
+async function refreshAccountState(bg=false){
  if(!authClient||!accountUser)return false;
- const uid=accountUser.id,wasBlocked=accountBlocked;
+ if(accountCheckRun){const run=accountCheckRun;if(bg)return run;await run}
+ if(!accountUser)return false;
+ const run=accountCheck().finally(()=>{if(accountCheckRun===run)accountCheckRun=null});accountCheckRun=run;return run}
+function accountBan(uid){
+ const first=!accountBlocked;accountBlocked=true;accountGatePending=false;try{localStorage.setItem(accountBanKey,uid)}catch(e){}
+ if(first){stopPlayerPresence();stopSocialRealtime();leave();mode='pause'}
+ showAccountLock('KONTO GESPERRT','Dieses Konto ist gesperrt. Der Zugriff auf das Spiel ist deaktiviert.');accountWatch(uid)}
+async function accountCheck(){
+ const uid=accountUser.id,wasBlocked=accountBlocked;accountCheckAt=Date.now();
  let stage='get_my_account_state';
  try{
-  const{data,error}=await authClient.rpc(stage);
+  const known=coinSyncUid===uid,syncedBefore=coinSyncedAmount,resetBefore=coinResetVersion,sendBefore=coinSends,busyBefore=coinSending;
+  const{data,error}=await accountRpc(stage);
   if(error)throw error;
   if(!accountUser||accountUser.id!==uid)return false;
   if(!data)throw new Error('Kein Kontostatus erhalten.');
-  if(data.is_banned){
-   accountBlocked=true;accountGatePending=false;stopPlayerPresence();stopSocialRealtime();leave();mode='pause';
-   showAccountLock('KONTO GESPERRT','Dieses Konto ist gesperrt. Der Zugriff auf das Spiel ist deaktiviert.');
-   if(!accountStateTimer)accountStateTimer=setInterval(()=>{if(accountUser)refreshAccountState()},15000);
-   if(!accountStateChannel)startAccountStatusRealtime(uid);
-   return false
-  }
+  if(data.is_banned){accountBan(uid);return false}
+  try{localStorage.removeItem(accountBanKey)}catch(e){}
   const resetVersions=data.reset_versions&&typeof data.reset_versions==='object'&&!Array.isArray(data.reset_versions)?data.reset_versions:{};
   coinResetVersion=typeof resetVersions.coins==='string'?resetVersions.coins:null;
   inventoryResetVersion=typeof resetVersions.inventory==='string'?resetVersions.inventory:null;
@@ -1630,29 +1642,49 @@ async function refreshAccountState(){
   if(!Number.isFinite(coins)||coins<0)throw new Error('Ungültiger Coin-Stand im Profil.');
   if(!data.coins_initialized){
    stage='initialize_my_coins';
-   const{data:initial,error:initialError}=await authClient.rpc(stage,{amount:Math.max(0,Math.floor(Number(S.coins)||0))});
+   const{data:initial,error:initialError}=await accountRpc(stage,{amount:Math.max(0,Math.floor(Number(S.coins)||0))});
    if(initialError)throw initialError;
    coins=Number(initial);
    if(!Number.isFinite(coins))throw new Error('Coin-Stand konnte nicht initialisiert werden.')
   }
   if(!accountUser||accountUser.id!==uid)return false;
-  S.coins=Math.floor(coins);coinSyncUid=uid;coinSyncedAmount=S.coins;persistLocal();
+  coins=Math.floor(coins);
+  if(!known||coinResetVersion!==resetBefore||!Number.isFinite(syncedBefore)){S.coins=coins;coinSyncUid=uid;coinSyncedAmount=coins;persistLocal()}
+  else if(!busyBefore&&!coinSending&&coinSends===sendBefore&&coinSyncedAmount===syncedBefore&&coins!==syncedBefore){
+   // Kontostand wurde woanders geändert (z. B. Geschenk): übernehmen und gerade verdiente Coins behalten
+   S.coins=Math.max(0,coins+Math.floor(Number(S.coins)||0)-syncedBefore);coinSyncedAmount=coins;persistLocal()}
   if(reloadWeapons)await loadWeaponState();
-  accountBlocked=false;accountGatePending=false;clearAccountLock();
-  if(!accountStateTimer)accountStateTimer=setInterval(()=>{if(accountUser)refreshAccountState()},15000);
-  if(!accountStateChannel)startAccountStatusRealtime(uid);
-  startPlayerPresence();
+  accountOkUid=uid;accountBlocked=false;accountGatePending=false;clearAccountLock();
+  if(known)queueCoinSync();
+  accountWatch(uid);startPlayerPresence();
   if(wasBlocked){menu(true);startSocialRealtime(uid);refreshAdminStatus(true)}
   return true
  }catch(e){
-  console.error('Kontostatus konnte nicht geprüft werden',stage,e);
-  accountBlocked=true;accountGatePending=false;stopSocialRealtime();leave();mode='pause';
-  const code=e&&e.code?' ('+e.code+')':'';
-  showAccountLock('KONTOSTATUS NICHT VERFÜGBAR','Fehler bei '+stage+': '+(e.message||'Unbekannter Fehler')+code+'. Der Zugriff bleibt bis zur erfolgreichen Prüfung gesperrt.');
-  if(!accountStateTimer)accountStateTimer=setInterval(()=>{if(accountUser)refreshAccountState()},15000);
+  // Kein Netz oder Server kurz weg: niemals das Spiel unterbrechen, später erneut versuchen
+  console.warn('Kontoprüfung im Hintergrund nicht möglich, neuer Versuch folgt',stage,e&&e.message||e);
+  if(!accountUser||accountUser.id!==uid)return false;
+  let ban='';try{ban=localStorage.getItem(accountBanKey)||''}catch(_){}
+  if(ban===uid)accountBan(uid);else accountWatch(uid);
   return false
  }
 }
+async function accountStart(uid){
+ // Anmeldung vollständig laden; bei schlechter Verbindung in wachsenden Abständen wiederholen
+ for(let n=0;accountUser&&accountUser.id===uid&&accountInitUid===uid;n++){
+  if(await refreshAccountState()){if(!accountUser||accountUser.id!==uid||accountInitUid!==uid)return;
+   rankLoadedUid='';await loadRankFromSupabase();if(!accountUser||accountUser.id!==uid)return;startSocialRealtime(uid);await refreshAdminStatus(true);weaponSyncUid=uid;loadWeaponState();return}
+  if(accountBlocked)return;
+  await new Promise(r=>setTimeout(r,Math.min(30000,3000*(n+1))))}
+}
+function accountSession(session){
+ const user=session&&session.user||null;
+ if(user){
+  // Token erneuert, App wieder geöffnet, Fortschritt gespeichert: selbes Konto, nichts neu prüfen
+  const same=accountInitUid===user.id;accountUser=user;updateAccountButton();if(same)return;
+  stopAccountStatusRealtime();accountInitUid=user.id;accountOkUid='';isAdminUser=false;accountBlocked=false;accountGatePending=true;coinSyncUid='';coinSyncedAmount=null;weaponSyncUid='';weaponSyncedIds='';
+  setTimeout(()=>accountStart(user.id),0);return}
+ accountUser=null;accountInitUid='';accountOkUid='';isAdminUser=false;updateAccountButton();
+ accountBlocked=false;accountGatePending=false;coinSyncUid='';coinSyncedAmount=null;coinResetVersion=null;weaponSyncUid='';weaponSyncedIds='';inventoryResetVersion=null;clearTimeout(coinSyncTimer);clearTimeout(weaponSyncTimer);if(accountStateTimer){clearInterval(accountStateTimer);accountStateTimer=0}clearAccountLock();rankLoadedUid='';stopSocialRealtime()}
 function accountUsername(){return accountUser&&accountUser.user_metadata&&accountUser.user_metadata.username||S.name}
 function updateAccountButton(){const b=$('accountButton');if(b)b.textContent=accountUser?'FREUNDE · '+accountUsername():'KONTO / FREUNDE'}
 async function refreshAdminStatus(redraw=false){const uid=accountUser&&accountUser.id;if(!authClient||!uid||accountBlocked||accountGatePending){isAdminUser=false;return false}isAdminUser=false;try{const{data,error}=await authClient.rpc('is_admin');if(!accountUser||accountUser.id!==uid)return false;isAdminUser=!error&&data===true}catch(e){isAdminUser=false;console.error('Admin-Rechte konnten nicht geprüft werden',e)}if(redraw&&mode==='menu')menu(true);return isAdminUser}
@@ -1675,9 +1707,12 @@ function startPlayerPresence(){
  heartbeat();
  playerPresenceTimer=setInterval(heartbeat,20000);
 }
-function initAccountSystem(){if(!accountConfigured())return;try{authClient=window.supabase.createClient(SB_URL,SB_ANON_KEY);authClient.auth.onAuthStateChange((_event,session)=>{accountUser=session&&session.user||null;isAdminUser=false;updateAccountButton();if(accountUser){accountGatePending=true;showAccountLock('KONTO WIRD GEPRÜFT','Bitte warten, der Kontostatus wird geprüft.');setTimeout(async()=>{if(await refreshAccountState()){const uid=accountUser.id;rankLoadedUid='';await loadRankFromSupabase();startSocialRealtime(uid);await refreshAdminStatus(true);weaponSyncUid=uid;loadWeaponState()}},0)}else{accountBlocked=false;accountGatePending=false;coinSyncUid='';coinSyncedAmount=null;coinResetVersion=null;weaponSyncUid='';weaponSyncedIds='';inventoryResetVersion=null;clearTimeout(coinSyncTimer);clearTimeout(weaponSyncTimer);if(accountStateTimer){clearInterval(accountStateTimer);accountStateTimer=0}clearAccountLock();rankLoadedUid='';stopSocialRealtime()}});authClient.auth.getSession().then(async({data,error})=>{if(error)throw error;accountUser=data.session&&data.session.user||null;isAdminUser=false;updateAccountButton();if(accountUser){accountGatePending=true;showAccountLock('KONTO WIRD GEPRÜFT','Bitte warten, der Kontostatus wird geprüft.');if(await refreshAccountState()){const uid=accountUser.id;loadRankFromSupabase();startSocialRealtime(uid);refreshAdminStatus(true);weaponSyncUid=uid;loadWeaponState()}}else{accountBlocked=false;accountGatePending=false;clearAccountLock()}}).catch(e=>{console.error('Gespeicherte Anmeldung konnte nicht geladen werden',e);accountBlocked=true;accountGatePending=false;showAccountLock('KONTOSTATUS NICHT VERFÜGBAR','Der Kontostatus kann gerade nicht geprüft werden. Bitte lade die Seite erneut.')})}catch(e){console.error('Supabase konnte nicht initialisiert werden',e)}}
+function initAccountSystem(){if(!accountConfigured())return;try{authClient=window.supabase.createClient(SB_URL,SB_ANON_KEY);
+ authClient.auth.onAuthStateChange((_event,session)=>accountSession(session));
+ authClient.auth.getSession().then(({data,error})=>{if(error)throw error;if(data.session)accountSession(data.session)}).catch(e=>console.warn('Gespeicherte Anmeldung konnte nicht geladen werden',e))
+}catch(e){console.error('Supabase konnte nicht initialisiert werden',e)}}
 function startLegacySocialRealtime(uid){if(!authClient)return;stopSocialRealtime();socialChannel=authClient.channel('snowfield-social-'+uid).on('postgres_changes',{event:'*',schema:'public',table:'friend_requests',filter:'recipient_id=eq.'+uid},()=>socialChanged('Neue Freundschaftsanfrage')).on('postgres_changes',{event:'*',schema:'public',table:'friend_requests',filter:'sender_id=eq.'+uid},()=>socialChanged('Freundschaftsanfrage aktualisiert')).on('postgres_changes',{event:'INSERT',schema:'public',table:'lobby_invites',filter:'recipient_id=eq.'+uid},()=>socialChanged('Neue Lobby-Einladung')).on('postgres_changes',{event:'UPDATE',schema:'public',table:'lobby_invites',filter:'sender_id=eq.'+uid},()=>socialChanged('Lobby-Einladung aktualisiert')).on('postgres_changes',{event:'*',schema:'public',table:'weapon_trades',filter:'recipient_id=eq.'+uid},()=>{if($('tradeLists'))tradeScreen();else if(mode!=='play')say('Neues Waffen-Trade-Angebot',4)}).on('postgres_changes',{event:'*',schema:'public',table:'weapon_trades',filter:'sender_id=eq.'+uid},()=>{if($('tradeLists'))tradeScreen()}).on('postgres_changes',{event:'*',schema:'public',table:'open_lobby_presence'},()=>{if($('friendsPage'))socialChanged('')}).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Freunde-Echtzeitverbindung:',status)})}
-function accountStateChanged(uid){clearTimeout(accountStateRefreshTimer);accountStateRefreshTimer=setTimeout(async()=>{if(!accountUser||accountUser.id!==uid)return;const updated=await refreshAccountState();if(!updated)return;rankLoadedUid='';await loadRankFromSupabase(true);if(mode==='menu'&&U.classList.contains('main-menu'))menu(true);else if(U.className==='wk'){const heading=(U.querySelector('h1')||{}).textContent;if(heading==='KISTEN & ARSENAL')locker();else if(heading==='ARSENAL')arsenal();else if(heading==='WAFFEN-SHOP'||heading==='WAFFENBAUER'||U.querySelector('.cm-top'))shop()}},120)}
+function accountStateChanged(uid){clearTimeout(accountStateRefreshTimer);accountStateRefreshTimer=setTimeout(async()=>{if(!accountUser||accountUser.id!==uid)return;const __k=()=>JSON.stringify([S.coins,S.rankPoints,S.own,S.load]),__v=__k();const updated=await refreshAccountState();if(!updated)return;rankLoadedUid='';await loadRankFromSupabase(true);if(__k()===__v)return;if(mode==='menu'&&U.classList.contains('main-menu'))menu(true);else if(U.className==='wk'){const heading=(U.querySelector('h1')||{}).textContent;if(heading==='KISTEN & ARSENAL')locker();else if(heading==='ARSENAL')arsenal();else if(heading==='WAFFEN-SHOP'||heading==='WAFFENBAUER'||U.querySelector('.cm-top'))shop()}},120)}
 function startAccountStatusRealtime(uid){if(!authClient)return;if(accountStateChannel)authClient.removeChannel(accountStateChannel);accountStateChannel=authClient.channel('snowfield-account-state-'+uid).on('postgres_changes',{event:'UPDATE',schema:'public',table:'profiles',filter:'id=eq.'+uid},()=>accountStateChanged(uid)).on('postgres_changes',{event:'*',schema:'public',table:'user_moderation_state',filter:'user_id=eq.'+uid},()=>accountStateChanged(uid)).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Konto-Echtzeitverbindung:',status)})}
 function stopAccountStatusRealtime(){if(accountStateChannel&&authClient)authClient.removeChannel(accountStateChannel);accountStateChannel=null;clearTimeout(accountStateRefreshTimer)}
 function stopSocialRealtime(){if(socialChannel&&authClient)authClient.removeChannel(socialChannel);socialChannel=null;if(tradeRoomChannel&&authClient)authClient.removeChannel(tradeRoomChannel);tradeRoomChannel=null}
@@ -2149,7 +2184,8 @@ const proj=(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(cam);return v.z>1?
 function fan(g){const p=g.cm.geometry.attributes.position,y=hAt(g.x,g.z)+.3;p.setXYZ(0,g.x,y,g.z);for(let k=-6;k<=6;k++){const a=g.a+k*.5/6;const ht=segHit(g.x,g.z,g.x+Math.cos(a)*22,g.z+Math.sin(a)*22),r=ht>1?22:ht*22;const x=g.x+Math.cos(a)*r,z=g.z+Math.sin(a)*r;p.setXYZ(k+7,x,hAt(x,z)+.3,z)}p.needsUpdate=true}
 const BY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];let PF=false;
 function post(){const on=S.post&&!PF&&C.width==320&&MAPK!='openlobby';PC.style.display=on?'block':'none';if(!on)return;try{PK.drawImage(C,0,0);const im=PK.getImageData(0,0,320,192),d=im.data,st=255/31;for(let y=0;y<192;y++)for(let x=0;x<320;x++){const i=(y*320+x)*4,o=(BY[(y&3)<<2|(x&3)]/16-.47)*st;for(let k=0;k<3;k++)d[i+k]=Math.round((d[i+k]+o)/st)*st}PK.putImageData(im,0,0)}catch(e){PF=true;PC.style.display='none'}}
-function chk(){if(SAFE||mode!='play'||++bk!=30)return;try{const gl=ren.getContext(),b=new Uint8Array(4);let any=0;for(let i=1;i<6;i++)for(let j=1;j<4;j++){gl.readPixels(i*(C.width/6|0),j*(C.height/4|0),1,1,gl.RGBA,gl.UNSIGNED_BYTE,b);any|=b[0]|b[1]|b[2]}if(!any)location.search='?safe'}catch(e){}}
+let chkBad=0,chkDone=false;function chk(){if(SAFE||chkDone||mode!='play'||document.hidden||++bk%60)return;try{const gl=ren.getContext();if(gl.isContextLost()){chkBad=0;return}ren.setRenderTarget(null);const b=new Uint8Array(4);let any=0;for(let i=1;i<10&&!any;i++)for(let j=1;j<8&&!any;j++){gl.readPixels(i*(C.width/10|0),j*(C.height/8|0),1,1,gl.RGBA,gl.UNSIGNED_BYTE,b);any|=b[0]|b[1]|b[2]}
+ if(any){chkDone=true;return}if(++chkBad>=6){chkDone=true;location.search='?safe'}}catch(e){}}
 function draw(dt){X.clearRect(0,0,640,384);const aim=K.Aim&&!P.dead,tf=aim?S.fov*ZM[cw]:S.fov;if(Math.abs(cam.fov-tf)>.1){cam.fov+=(tf-cam.fov)*Math.min(1,dt*10);cam.updateProjectionMatrix()}const y=PY();anim(pm,P.x,P.z,y,P.a,P.mv,dt);pm.scale.y=CS*(K.CapsLock&&!P.dead?.8:1);pm.visible=!fp&&!(netGame&&(P.dead||P.inv>0&&(fr>>2&1)));hmT=Math.max(0,hmT-dt);m.visible=!netGame&&!!MI.goal;if(m.visible){m.position.set(MI.goal.x,hAt(MI.goal.x,MI.goal.z)+4.5,MI.goal.z);m.scale.set(MI.gr/2.5,1,MI.gr/2.5)}
  G.forEach(g=>{const v=!netGame&&g.on&&!(g.dead>0);g.m.visible=v;g.cm.visible=v&&MI.st;if(v){anim(g.m,g.x,g.z,hAt(g.x,g.z),g.a*-1+Math.PI/2,MI.st?1:g.mv,dt);if(MI.st)fan(g)}});
  const FF=MI.k=='kas'?FLG:FL[MI.k];if(FF){const c=MI.cap;FF.position.y=1.3+c*1.6;FF.material.color.setHex(c>.5?0x33cc55:0xcc2222)}
@@ -2181,7 +2217,7 @@ function draw(dt){X.clearRect(0,0,640,384);const aim=K.Aim&&!P.dead,tf=aim?S.fov
  if(msgT>0){const __t=touchLayer&&touchLayer.style.display!=='none',__b=__t?[130,100,380,26]:[20,340,600,34];X.fillStyle='#000c';X.fillRect(...__b);X.strokeStyle='#55b7ff';X.strokeRect(...__b);X.fillStyle='#55b7ff';let __m=msg;if(touchLayer&&touchLayer.style.display!=='none')__m=__m.replace(/: Maus schie[^]*$/,'');X.font='14px monospace';X.textAlign='center';{const w=X.measureText(__m).width;const L=__b[2]-12;if(w>L)X.font=Math.max(9,Math.floor(14*L/w*10)/10)+'px monospace'}X.fillText(__m,320,__t?118:362,__b[2]-8)}
  if(!document.pointerLockElement&&!(touchLayer&&touchLayer.style.display!=='none')){X.fillStyle='#55b7ff99';X.textAlign='left';X.font='12px monospace';X.fillText('Leertaste = Springen',6,378)}}
 function updatePeerFootprints(){if(!FP.visible)return;for(const id in peers){const p=peers[id];if(p.h<=0){p.fx=p.rx;p.fz=p.rz;p.fd=0;continue}if(p.rx===undefined||p.rz===undefined)continue;if(p.fx===undefined||Math.hypot(p.rx-p.fx,p.rz-p.fz)>6){p.fx=p.rx;p.fz=p.rz;p.fd=0;continue}p.fd=(p.fd||0)+Math.hypot(p.rx-p.fx,p.rz-p.fz);p.fx=p.rx;p.fz=p.rz;if(p.fd>.9){p.fd=0;placeSnowFootprint(p.rx,p.rz,p.ry,p.ra)}}}
-let fpsN=0,fpsT=0,FPSV=0;function loop(){requestAnimationFrame(loop);const n=performance.now(),dt=Math.min(.05,(n-last)/1000);last=n;islandSolids();islandFrame(dt);menuBackdrop(dt);fr++;fpsN++;if(n-fpsT>500){FPSV=Math.round(fpsN*1000/(n-fpsT));fpsN=0;fpsT=n;hdDyn()}if(netGame&&(mode=='play'||mode=='pause'))tick(dt);else if(mode=='play')cd-=dt;if(netGame&&mode=='pause')grTick(dt);if(mode=='play'){update(dt);ksTick(dt);openLobbyTick(dt);msgT-=dt;chk();rlTick(dt);puTick(dt);cuTick(dt);grTick(dt);if(!netGame)mtm+=dt}if(mode=='lobby')drawLobby(dt);else if(mode=='play'||mode=='pause')draw(dt)}
+let fpsN=0,fpsT=0,FPSV=0;function loop(){requestAnimationFrame(loop);const n=performance.now(),dt=Math.min(.05,(n-last)/1000);last=n;islandSolids();islandFrame(dt);menuBackdrop(dt);fr++;fpsN++;if(n-fpsT>500){FPSV=Math.round(fpsN*1000/(n-fpsT));fpsN=0;fpsT=n;hdDyn()}if(netGame&&(mode=='play'||mode=='pause'))tick(dt);else if(mode=='play')cd-=dt;if(netGame&&mode=='pause')grTick(dt);if(mode=='play'){update(dt);ksTick(dt);openLobbyTick(dt);msgT-=dt;rlTick(dt);puTick(dt);cuTick(dt);grTick(dt);if(!netGame)mtm+=dt}if(mode=='lobby')drawLobby(dt);else if(mode=='play'||mode=='pause'){draw(dt);chk()}}
 C.addEventListener('click',()=>{if(mode=='play'&&!hudEditing&&C.requestPointerLock)C.requestPointerLock()});
 if('ontouchstart'in window){const T=touchLayer=document.createElement('div');T.id='touch-controls';T.style.cssText='position:absolute;inset:0;touch-action:none;pointer-events:none;user-select:none;-webkit-user-select:none';T.style.display='none';const orientationStyle=document.createElement('style');orientationStyle.textContent='@media (orientation:landscape){#touch-controls #touch-weapon-bar:not(.hud-layout-applied){left:clamp(142px,22vw,200px)!important}}@media (orientation:landscape) and (max-width:560px){#touch-controls #touch-weapon-bar:not(.hud-layout-applied){left:12px!important;bottom:76px!important;top:auto!important;transform:none}}@media (orientation:portrait){#touch-controls #touch-weapon-bar:not(.hud-layout-applied){left:12px!important;bottom:76px!important;top:auto!important;transform:none}}';document.head.appendChild(orientationStyle);
 const mz=c=>{const d=document.createElement('div');d.style.cssText='position:absolute;top:0;height:100%;touch-action:none;pointer-events:auto;'+c;T.appendChild(d);return d},ZL=mz('left:0;width:45%'),ZR=mz('right:0;width:55%');
@@ -6824,14 +6860,14 @@ const cmStyle=document.createElement('style');cmStyle.textContent=`
 document.head.appendChild(cmStyle);
 
 applyLoadout();
-window.addEventListener('keydown',e=>{if(accountBlocked||accountGatePending){e.preventDefault();e.stopImmediatePropagation()}},true);
-window.addEventListener('keyup',e=>{if(accountBlocked||accountGatePending){e.preventDefault();e.stopImmediatePropagation()}},true);
-window.addEventListener('mousedown',e=>{if(accountBlocked||accountGatePending){e.preventDefault();e.stopImmediatePropagation()}},true);
-window.addEventListener('mouseup',e=>{if(accountBlocked||accountGatePending){e.preventDefault();e.stopImmediatePropagation()}},true);
-window.addEventListener('pointerdown',e=>{if(accountBlocked||accountGatePending){e.preventDefault();e.stopImmediatePropagation()}},true);
-window.addEventListener('touchstart',e=>{if(accountBlocked||accountGatePending){e.preventDefault();e.stopImmediatePropagation()}},{capture:true,passive:false});
-window.addEventListener('click',e=>{if(accountBlocked||accountGatePending){e.preventDefault();e.stopImmediatePropagation()}},true);
-window.addEventListener('wheel',e=>{if(accountBlocked||accountGatePending){e.preventDefault();e.stopImmediatePropagation()}},{capture:true,passive:false});
+window.addEventListener('keydown',e=>{if(accountBlocked){e.preventDefault();e.stopImmediatePropagation()}},true);
+window.addEventListener('keyup',e=>{if(accountBlocked){e.preventDefault();e.stopImmediatePropagation()}},true);
+window.addEventListener('mousedown',e=>{if(accountBlocked){e.preventDefault();e.stopImmediatePropagation()}},true);
+window.addEventListener('mouseup',e=>{if(accountBlocked){e.preventDefault();e.stopImmediatePropagation()}},true);
+window.addEventListener('pointerdown',e=>{if(accountBlocked){e.preventDefault();e.stopImmediatePropagation()}},true);
+window.addEventListener('touchstart',e=>{if(accountBlocked){e.preventDefault();e.stopImmediatePropagation()}},{capture:true,passive:false});
+window.addEventListener('click',e=>{if(accountBlocked){e.preventDefault();e.stopImmediatePropagation()}},true);
+window.addEventListener('wheel',e=>{if(accountBlocked){e.preventDefault();e.stopImmediatePropagation()}},{capture:true,passive:false});
 })();
 
 </script>
